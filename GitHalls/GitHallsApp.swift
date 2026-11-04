@@ -37,6 +37,9 @@ struct GitHallsApp: App {
             ContentView(viewModel: viewModel, jiraViewModel: jiraViewModel)
                 .environment(issueLink)
         }
+        .commands {
+            WorktreeCommands(viewModel: viewModel)
+        }
 
         // One window per issue: opening the same card twice brings its window
         // forward instead of stacking a twin.

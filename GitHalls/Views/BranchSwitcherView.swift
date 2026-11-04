@@ -64,6 +64,7 @@ struct BranchSwitcherView: View {
         .frame(width: 300)
         .task {
             await viewModel.loadBranches()
+            await viewModel.loadWorktrees()
             await viewModel.loadBranchCreators()
         }
     }
@@ -76,6 +77,11 @@ struct BranchSwitcherView: View {
             HStack {
                 Text(name)
                 Spacer()
+                if !isCurrent, switchTo == nil, let worktree = viewModel.otherWorktree(holding: name) {
+                    Image(systemName: "square.stack.3d.up")
+                        .foregroundStyle(.secondary)
+                        .help("Checked out in \(WorktreeSwitcherView.displayPath(worktree.url)). Click to open that worktree.")
+                }
                 if let creator {
                     Text(creator)
                         .font(.callout)

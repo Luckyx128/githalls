@@ -20,6 +20,7 @@ struct ContentView: View {
     }
 
     @State private var showBranchSwitcher = false
+    @State private var showWorktreeSwitcher = false
     @State private var sheet: ContentSheet?
 
     /// Everything the toolbar can put on screen. One piece of state instead of
@@ -75,6 +76,8 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
+                // An agent may have added a worktree or changed files in one.
+                await viewModel.loadWorktrees()
                 await viewModel.backgroundFetch(minimumAge: AutoFetch.activationMinimumAge)
                 if viewModel.selectedChangeID != nil {
                     await viewModel.loadDiff()
@@ -94,7 +97,23 @@ struct ContentView: View {
                 CreatePullRequestSheetView(viewModel: viewModel)
             }
         }
-        .navigationTitle(viewModel.repositoryURL?.lastPathComponent ?? "GitHalls")
+        .navigationTitle(windowTitle)
+        .navigationSubtitle(windowSubtitle)
+    }
+
+    /// In a linked worktree the folder name is the tool's (`app--feat-x`); the
+    /// repository it belongs to is the name that says where you are.
+    private var windowTitle: String {
+        if let current = viewModel.currentWorktree, !current.isMain,
+           let main = viewModel.worktrees.first(where: \.isMain) {
+            return main.url.lastPathComponent
+        }
+        return viewModel.repositoryURL?.lastPathComponent ?? "GitHalls"
+    }
+
+    private var windowSubtitle: String {
+        guard let current = viewModel.currentWorktree, !current.isMain else { return "" }
+        return "Worktree · \(current.url.lastPathComponent)"
     }
 
     private var modePicker: some View {
@@ -119,6 +138,10 @@ struct ContentView: View {
         // hidden the sidebar.
         ToolbarItem(placement: .navigation) {
             branchButton
+        }
+
+        ToolbarItem(placement: .navigation) {
+            worktreeButton
         }
 
         ToolbarItem(placement: .navigation) {
@@ -178,6 +201,32 @@ struct ContentView: View {
             .help("Switch branch")
             .popover(isPresented: $showBranchSwitcher) {
                 BranchSwitcherView(viewModel: viewModel)
+            }
+        }
+    }
+
+    /// Only there while more than one branch is checked out: one worktree is
+    /// just the repository.
+    @ViewBuilder
+    private var worktreeButton: some View {
+        if viewModel.hasMultipleWorktrees {
+            Button {
+                showWorktreeSwitcher = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "square.stack.3d.up")
+                    Text("\(viewModel.openableWorktrees.count)")
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 8)
+            }
+            .buttonStyle(.plain)
+            .pointerStyle(.link)
+            .help("Worktrees: branches checked out side by side")
+            .popover(isPresented: $showWorktreeSwitcher) {
+                WorktreeSwitcherView(viewModel: viewModel) {
+                    showWorktreeSwitcher = false
+                }
             }
         }
     }

@@ -29,6 +29,7 @@ final class RepositoryViewModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(120))
                 await self?.refreshStatus()
+                await self?.loadWorktrees()
             }
         }
     }
@@ -564,8 +565,12 @@ final class RepositoryViewModel {
     
     
 
-    func open(_ url: URL) {
+    /// `remember: false` keeps the folder out of the recents: hopping between
+    /// worktrees of one repository should not push the repository itself out.
+    func open(_ url: URL, remember: Bool = true) {
+        stashCommitDraft()
         repositoryURL = url
+        restoreCommitDraft()
         selectedChangeID = nil
         currentDiff = nil
         selectedCommitID = nil
@@ -573,12 +578,121 @@ final class RepositoryViewModel {
         isLoadingCommitDetail = false
         pendingDiscard = nil
         clearGraphState()
-        RecentRepositoriesStore.addOrPromote(url)
-        recentRepositoryURLs = RecentRepositoriesStore.load()
+        if remember {
+            RecentRepositoriesStore.addOrPromote(url)
+            recentRepositoryURLs = RecentRepositoriesStore.load()
+        }
         lastFetchDate = nil
         lastFetchError = nil
         startAutoFetch()
-        Task { await refreshStatus() }
+        Task {
+            await refreshStatus()
+            await loadWorktrees()
+        }
+    }
+
+    // MARK: - Worktrees
+
+    /// Every checkout of the open repository, main first. Empty until loaded,
+    /// and a single entry for a repository without linked worktrees.
+    var worktrees: [Worktree] = []
+    /// Keyed by `Worktree.id`; absent until that worktree's status came back.
+    var worktreeSummaries: [String: WorktreeSummary] = [:]
+    private var worktreeRequestToken = UUID()
+
+    private struct CommitDraft {
+        var summary: String
+        var description: String
+        var coAuthors: [CoAuthor]
+    }
+    /// The unfinished commit message of each folder, so looking at another
+    /// worktree's diff does not carry this one's message over to it.
+    private var commitDrafts: [String: CommitDraft] = [:]
+
+    private func stashCommitDraft() {
+        guard let repositoryURL else { return }
+        let key = Worktree.canonicalPath(repositoryURL)
+        // An amend's text is HEAD's message, not something the user wrote.
+        if isAmending || (commitSummary.isEmpty && commitDescription.isEmpty && commitCoAuthors.isEmpty) {
+            commitDrafts[key] = nil
+        } else {
+            commitDrafts[key] = CommitDraft(summary: commitSummary, description: commitDescription, coAuthors: commitCoAuthors)
+        }
+    }
+
+    private func restoreCommitDraft() {
+        let draft = repositoryURL.flatMap { commitDrafts[Worktree.canonicalPath($0)] }
+        commitSummary = draft?.summary ?? ""
+        commitDescription = draft?.description ?? ""
+        commitCoAuthors = draft?.coAuthors ?? []
+        isAmending = false
+    }
+
+    /// The worktree the window is showing.
+    var currentWorktree: Worktree? {
+        guard let repositoryURL else { return nil }
+        return worktrees.first { $0.isSameFolder(as: repositoryURL) }
+    }
+
+    /// The worktrees that can be opened, in git's order.
+    var openableWorktrees: [Worktree] { worktrees.filter(\.isOpenable) }
+
+    /// More than one branch is checked out at once.
+    var hasMultipleWorktrees: Bool { openableWorktrees.count > 1 }
+
+    /// Where `branch` is checked out, when that is not this window's folder:
+    /// git refuses to check a branch out twice, so the way to it is its worktree.
+    func otherWorktree(holding branch: String) -> Worktree? {
+        guard let repositoryURL else { return nil }
+        return openableWorktrees.first { $0.branch == branch && !$0.isSameFolder(as: repositoryURL) }
+    }
+
+    func loadWorktrees() async {
+        guard let repositoryURL else { return }
+        let token = UUID()
+        worktreeRequestToken = token
+        guard let listed = try? await gitService.worktrees(at: repositoryURL) else {
+            guard worktreeRequestToken == token else { return }
+            worktrees = []
+            worktreeSummaries = [:]
+            return
+        }
+        guard worktreeRequestToken == token else { return }
+        worktrees = listed
+        worktreeSummaries = worktreeSummaries.filter { key, _ in listed.contains { $0.id == key } }
+
+        // One `git status` per worktree, side by side.
+        let openable = listed.filter(\.isOpenable)
+        guard openable.count > 1 else { return }
+        let service = gitService
+        let summaries = await withTaskGroup(of: (String, WorktreeSummary?).self) { group in
+            for worktree in openable {
+                group.addTask { (worktree.id, await service.worktreeSummary(at: worktree.url)) }
+            }
+            var found: [String: WorktreeSummary] = [:]
+            for await (id, summary) in group {
+                if let summary { found[id] = summary }
+            }
+            return found
+        }
+        guard worktreeRequestToken == token else { return }
+        worktreeSummaries = summaries
+    }
+
+    /// Shows `worktree` in this window: its changes, its history, its branch.
+    func openWorktree(_ worktree: Worktree) {
+        guard worktree.isOpenable else { return }
+        if let repositoryURL, worktree.isSameFolder(as: repositoryURL) { return }
+        open(worktree.url, remember: false)
+    }
+
+    /// Steps to the next (`1`) or previous (`-1`) worktree, wrapping around.
+    func openAdjacentWorktree(_ step: Int) {
+        let list = openableWorktrees
+        guard list.count > 1 else { return }
+        let index = currentWorktree.flatMap { current in list.firstIndex { $0.id == current.id } } ?? 0
+        let next = (index + step % list.count + list.count) % list.count
+        openWorktree(list[next])
     }
 
     func openMostRecentRepositoryIfNeeded() {
@@ -589,7 +703,11 @@ final class RepositoryViewModel {
     func closeRepository() {
         autoFetchTask?.cancel()
         autoFetchTask = nil
+        stashCommitDraft()
         repositoryURL = nil
+        worktrees = []
+        worktreeSummaries = [:]
+        worktreeRequestToken = UUID()
         lastFetchDate = nil
         lastFetchError = nil
         readme = []
@@ -899,6 +1017,11 @@ final class RepositoryViewModel {
 
     func switchBranch(to name: String) async {
         guard let repositoryURL else { return }
+        // Checked out in another worktree: git would refuse, so go there.
+        if let worktree = otherWorktree(holding: name) {
+            openWorktree(worktree)
+            return
+        }
         isSwitchingBranch = true
         defer { isSwitchingBranch = false }
         do {
@@ -912,6 +1035,7 @@ final class RepositoryViewModel {
             await refreshStatus()
             await loadGraph()
             await loadBranches()
+            await loadWorktrees()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -934,6 +1058,7 @@ final class RepositoryViewModel {
             await refreshStatus()
             await loadGraph()
             await loadBranches()
+            await loadWorktrees()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

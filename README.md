@@ -34,6 +34,13 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   collapsible diff section.
 - **Branches** — list, switch, and create branches from a popover, with
   the current branch always visible in the toolbar.
+- **Worktrees** — when several branches are checked out side by side
+  (`git worktree`, Maestri floors), a toolbar button lists each one with
+  its changed-file and push/pull counts; picking one shows its changes and
+  history in the same window. A *Worktree* menu steps through them with
+  `⌃⌘]` / `⌃⌘[` or jumps with `⌃⌘1…9`, the branch switcher marks branches
+  already checked out elsewhere and opens their worktree, and each
+  worktree keeps its own unfinished commit message.
 - **Sync** — a single toolbar button that adapts to what's needed:
   *Push (N)* when you have unpushed commits, *Pull (N)* when the remote is
   ahead, *Publish Branch* for a branch that's never been pushed, or

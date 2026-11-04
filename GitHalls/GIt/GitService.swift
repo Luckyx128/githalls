@@ -1121,3 +1121,23 @@ extension GitService {
         return found
     }
 }
+
+extension GitService {
+    /// Every checkout of the repository: the main one first, then each linked
+    /// worktree (Maestri floors, `git worktree add`, …).
+    func worktrees(at repoURL: URL) async throws -> [Worktree] {
+        let result = try await run(["worktree", "list", "--porcelain"], in: repoURL)
+        guard result.terminationStatus == 0 else {
+            throw GitError.commandFailed(exitCode: result.terminationStatus, message: result.standardError)
+        }
+        return WorktreeParser.parse(result.standardOutput)
+    }
+
+    /// Changed files and ahead/behind of one worktree, without opening it.
+    func worktreeSummary(at worktreeURL: URL) async -> WorktreeSummary? {
+        guard let result = try? await run(
+            ["status", "--porcelain=v2", "--branch", "--untracked-files=all"], in: worktreeURL
+        ), result.terminationStatus == 0 else { return nil }
+        return WorktreeParser.summary(fromStatusV2: result.standardOutput)
+    }
+}
