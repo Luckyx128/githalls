@@ -23,6 +23,11 @@ struct ContentView: View {
     @State private var showWorktreeSwitcher = false
     @State private var sheet: ContentSheet?
 
+    /// What the toolbar has to fit in: the detail column, and the width of
+    /// every item that always stays. The actions take what is left.
+    @State private var detailWidth: CGFloat = 0
+    @State private var fixedItemWidths: [String: CGFloat] = [:]
+
     /// Everything the toolbar can put on screen. One piece of state instead of
     /// four booleans, and one place to attach the presentations to — a `.sheet`
     /// hung off a toolbar item is presented by a view that may not be in the
@@ -66,6 +71,7 @@ struct ContentView: View {
                 IssueLinkBanner(link: issueLink)
             }
             .animation(.snappy, value: issueLink.offer)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
         }
         .task(id: BranchIdentity(repository: viewModel.repositoryURL, branch: viewModel.currentBranch)) {
             await issueLink.branchChanged()
@@ -140,18 +146,22 @@ struct ContentView: View {
         // hidden the sidebar.
         ToolbarItem(placement: .navigation) {
             repositoryButton
+                .reportingWidth(as: "repository", into: $fixedItemWidths)
         }
 
         ToolbarItem(placement: .navigation) {
             branchButton
+                .reportingWidth(as: "branch", into: $fixedItemWidths)
         }
 
         ToolbarItem(placement: .navigation) {
             worktreeButton
+                .reportingWidth(as: "worktree", into: $fixedItemWidths)
         }
 
         ToolbarItem(placement: .navigation) {
             CurrentIssueButton(link: issueLink)
+                .reportingWidth(as: "issue", into: $fixedItemWidths)
         }
 
         // Without a title the toolbar packs everything to the left; a centre
@@ -168,31 +178,57 @@ struct ContentView: View {
             SyncButton(viewModel: viewModel)
                 .buttonStyle(.glassProminent)
                 .disabled(viewModel.repositoryURL == nil)
+                .reportingWidth(as: "sync", into: $fixedItemWidths)
         }
 
-        ToolbarItem {
-            Button {
-                sheet = .merge
-            } label: {
-                Label("Merge", systemImage: "arrow.triangle.merge")
+        ToolbarItemGroup {
+            ForEach(inlineActions) { action in
+                Button {
+                    perform(action)
+                } label: {
+                    Label(action.title, systemImage: action.systemImage)
+                }
+                .keyboardShortcut(action.shortcut)
+                .help(action.help)
+                .disabled(viewModel.repositoryURL == nil)
             }
-            .help("Merge a branch into this one")
-            .disabled(viewModel.repositoryURL == nil)
         }
 
-        ToolbarItem {
-            Button {
-                sheet = .createPullRequest
-            } label: {
-                Label("Create Pull Request", systemImage: "arrow.triangle.pull")
-            }
-            .keyboardShortcut("r", modifiers: .command)
-            .help("Create a pull request from this branch")
-            .disabled(viewModel.repositoryURL == nil)
-        }
-
+        // Always last, so it stays in the corner however many actions fold into it.
         ToolbarItem {
             repositoryMenu
+        }
+    }
+
+    /// The actions that fit beside the fixed items; the rest live in the menu.
+    private var inlineActions: [RepositoryToolbarAction] {
+        // Measured on macOS 26: each item's glass padding and the gap after
+        // it, the menu button, the least the centre space shrinks to, and a
+        // margin, so the toolbar never folds items into its own » menu.
+        let fixed = fixedItemWidths.values.filter { $0 > 0 }
+        let chrome = CGFloat(fixed.count) * 22 + 48 + 64 + 8
+        let room = detailWidth - fixed.reduce(0, +) - chrome
+        return Array(RepositoryToolbarAction.allCases.prefix(RepositoryToolbarAction.visibleCount(in: room)))
+    }
+
+    private var overflowActions: [RepositoryToolbarAction] {
+        Array(RepositoryToolbarAction.allCases.dropFirst(inlineActions.count))
+    }
+
+    private func perform(_ action: RepositoryToolbarAction) {
+        switch action {
+        case .merge:
+            sheet = .merge
+        case .pullRequest:
+            sheet = .createPullRequest
+        case .editor:
+            if let url = viewModel.repositoryURL { Task { await QuickActions.openInEditor(url) } }
+        case .terminal:
+            if let url = viewModel.repositoryURL { QuickActions.openInTerminal(url) }
+        case .finder:
+            if let url = viewModel.repositoryURL { QuickActions.revealInFinder(url) }
+        case .refresh:
+            Task { await viewModel.refreshStatus() }
         }
     }
 
@@ -289,6 +325,20 @@ struct ContentView: View {
     /// say so individually.
     private var repositoryMenu: some View {
         Menu {
+            // Whatever the toolbar had no room for, on top.
+            if !overflowActions.isEmpty {
+                ForEach(overflowActions) { action in
+                    Button {
+                        perform(action)
+                    } label: {
+                        Label(action.title, systemImage: action.systemImage)
+                    }
+                    .keyboardShortcut(action.shortcut)
+                    .disabled(viewModel.repositoryURL == nil)
+                }
+                Divider()
+            }
+
             Button("Switch Repository…") {
                 viewModel.isShowingRepositorySwitcher = true
             }
@@ -301,34 +351,6 @@ struct ContentView: View {
 
             Divider()
 
-            Button("Refresh") {
-                Task { await viewModel.refreshStatus() }
-            }
-            .disabled(viewModel.repositoryURL == nil)
-
-            Button("Reveal in Finder") {
-                if let url = viewModel.repositoryURL {
-                    QuickActions.revealInFinder(url)
-                }
-            }
-            .disabled(viewModel.repositoryURL == nil)
-
-            Button("Open in Terminal") {
-                if let url = viewModel.repositoryURL {
-                    QuickActions.openInTerminal(url)
-                }
-            }
-            .disabled(viewModel.repositoryURL == nil)
-
-            Button("Open in Editor") {
-                if let url = viewModel.repositoryURL {
-                    Task { await QuickActions.openInEditor(url) }
-                }
-            }
-            .disabled(viewModel.repositoryURL == nil)
-
-            Divider()
-
             Button("Close Repository") {
                 viewModel.closeRepository()
             }
@@ -336,6 +358,14 @@ struct ContentView: View {
         } label: {
             Label("Repository", systemImage: "ellipsis.circle")
         }
+    }
+}
+
+private extension View {
+    /// Keeps `widths[key]` at this view's width while it is on screen.
+    func reportingWidth(as key: String, into widths: Binding<[String: CGFloat]>) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths.wrappedValue[key] = $0 }
+            .onDisappear { widths.wrappedValue[key] = nil }
     }
 }
 
