@@ -97,6 +97,8 @@ struct ContentView: View {
                 CreatePullRequestSheetView(viewModel: viewModel)
             }
         }
+        // The window keeps its title for the Window menu and Mission Control,
+        // but the toolbar shows it as the repository button instead.
         .navigationTitle(windowTitle)
         .navigationSubtitle(windowSubtitle)
     }
@@ -137,6 +139,10 @@ struct ContentView: View {
         // already, and it is the way back to the mode picker once Graph has
         // hidden the sidebar.
         ToolbarItem(placement: .navigation) {
+            repositoryButton
+        }
+
+        ToolbarItem(placement: .navigation) {
             branchButton
         }
 
@@ -148,7 +154,16 @@ struct ContentView: View {
             CurrentIssueButton(link: issueLink)
         }
 
-        // Trailing: what you do, most-used first.
+        // Without a title the toolbar packs everything to the left; a centre
+        // item brings back the flexible space that pushes the rest right.
+        ToolbarItem(placement: .principal) {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityHidden(true)
+        }
+        .sharedBackgroundVisibility(.hidden)
+
+        // Trailing, against the right edge: what you do, most-used first.
         ToolbarItem {
             SyncButton(viewModel: viewModel)
                 .buttonStyle(.glassProminent)
@@ -178,6 +193,34 @@ struct ContentView: View {
 
         ToolbarItem {
             repositoryMenu
+        }
+    }
+
+    /// Which repository the window shows, and the way to every other one you
+    /// have added. Always there: with nothing open it is how you start.
+    private var repositoryButton: some View {
+        Button {
+            viewModel.isShowingRepositorySwitcher = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "folder")
+                Text(windowTitle == "GitHalls" && viewModel.repositoryURL == nil ? "Repositories" : windowTitle)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+        }
+        .buttonStyle(.plain)
+        .pointerStyle(.link)
+        .help("Switch repository (⇧⌘O)")
+        .popover(isPresented: $viewModel.isShowingRepositorySwitcher) {
+            RepositorySwitcherView(viewModel: viewModel, onClone: { sheet = .clone }) {
+                viewModel.isShowingRepositorySwitcher = false
+            }
+            .frame(width: 400)
         }
     }
 
@@ -215,8 +258,16 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "square.stack.3d.up")
+                    // The toolbar has no subtitle any more; this says you are
+                    // in a linked worktree rather than the main checkout.
+                    if let current = viewModel.currentWorktree, !current.isMain {
+                        Text(current.url.lastPathComponent)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
                     Text("\(viewModel.openableWorktrees.count)")
                         .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 8)
             }
@@ -238,23 +289,14 @@ struct ContentView: View {
     /// say so individually.
     private var repositoryMenu: some View {
         Menu {
-            Button("Open Repository…") {
+            Button("Switch Repository…") {
+                viewModel.isShowingRepositorySwitcher = true
+            }
+            Button("Add Repository…") {
                 viewModel.pickRepository()
             }
             Button("Clone Repository…") {
                 sheet = .clone
-            }
-
-            if !viewModel.recentRepositoryURLs.isEmpty {
-                Menu("Open Recent") {
-                    ForEach(viewModel.recentRepositoryURLs, id: \.self) { url in
-                        Button {
-                            viewModel.open(url)
-                        } label: {
-                            Label(url.lastPathComponent, systemImage: "clock")
-                        }
-                    }
-                }
             }
 
             Divider()

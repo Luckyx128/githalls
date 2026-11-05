@@ -37,7 +37,11 @@ struct GitHallsApp: App {
             ContentView(viewModel: viewModel, jiraViewModel: jiraViewModel)
                 .environment(issueLink)
         }
+        // The title stays the window's name (Window menu, Mission Control);
+        // the toolbar shows it as the repository button instead.
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
+            RepositoryCommands(viewModel: viewModel)
             WorktreeCommands(viewModel: viewModel)
         }
 

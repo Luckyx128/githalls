@@ -17,7 +17,7 @@ struct MenuBarPanelView: View {
                 changesSection
                 Divider()
             }
-            if !viewModel.recentRepositoryURLs.isEmpty {
+            if !viewModel.savedRepositoryURLs.isEmpty {
                 recentsSection
                 Divider()
             }
@@ -98,7 +98,7 @@ struct MenuBarPanelView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 12)
-            ForEach(viewModel.recentRepositoryURLs.prefix(3), id: \.self) { url in
+            ForEach(viewModel.savedRepositoryURLs.prefix(3), id: \.self) { url in
                 Button {
                     viewModel.open(url)
                     bringMainWindowToFront()

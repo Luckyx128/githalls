@@ -106,36 +106,20 @@ struct ChangesSidebarView: View {
         VStack(spacing: 0) {
             Group {
                 if viewModel.repositoryURL == nil {
-                    VStack(spacing: 16) {
-                        ContentUnavailableView("No Repository Open", systemImage: "folder", description: Text("Use \"Open Repository…\" to get started."))
-
-                        if !viewModel.recentRepositoryURLs.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("RECENT")
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-
-                                ForEach(viewModel.recentRepositoryURLs, id: \.self) { url in
-                                    Button {
-                                        viewModel.open(url)
-                                    } label: {
-                                        Label(url.lastPathComponent, systemImage: "clock")
-                                            .lineLimit(1)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .pointerStyle(.link)
-                                    .contextMenu {
-                                        Button("Remove from Recents", role: .destructive) {
-                                            viewModel.forgetRecent(url)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.horizontal)
+                    if viewModel.savedRepositoryURLs.isEmpty {
+                        ContentUnavailableView {
+                            Label("No Repository Open", systemImage: "folder")
+                        } description: {
+                            Text("Add a repository folder and it stays in your list until you remove it.")
+                        } actions: {
+                            Button("Add Repository…") { viewModel.pickRepository() }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        // Every saved repository, right where the changes would be.
+                        RepositorySwitcherView(viewModel: viewModel, maxListHeight: .infinity)
+                            .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if viewModel.changes.isEmpty {
                     // A merge whose conflicts are all resolved leaves no
                     // changes to list — but it is precisely then that the

@@ -261,7 +261,7 @@ final class IssueLinkCoordinator {
     /// remote copies of a branch are one row.
     func branches(for key: String) async -> [LinkedBranch] {
         var repositories: [URL] = []
-        for url in [repository.repositoryURL].compactMap({ $0 }) + repository.recentRepositoryURLs
+        for url in [repository.repositoryURL].compactMap({ $0 }) + repository.savedRepositoryURLs
         where !repositories.contains(url) && FileManager.default.fileExists(atPath: url.appendingPathComponent(".git").path) {
             repositories.append(url)
         }

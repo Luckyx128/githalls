@@ -170,7 +170,11 @@ final class RepositoryViewModel {
         (headCommit?.isRewritable ?? false) && mergeState == nil
     }
     
-    var recentRepositoryURLs: [URL] = RecentRepositoriesStore.load()
+    /// Every repository you have added, most recently opened first.
+    var savedRepositoryURLs: [URL] = SavedRepositoriesStore.load()
+
+    /// The repository switcher popover; here so the menu shortcut can open it.
+    var isShowingRepositorySwitcher = false
     
     var sidebarMode: SidebarMode = .changes
     var selectedCommitID: Commit.ID?
@@ -326,11 +330,17 @@ final class RepositoryViewModel {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Open Repository"
+        // Several at once: adding repositories is how the list gets filled.
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add Repository"
+        panel.message = "Choose one or more repository folders. The first one opens."
 
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        open(url)
+        guard panel.runModal() == .OK, let first = panel.urls.first else { return }
+        // Saved bottom-up so the first one picked ends up on top.
+        for url in panel.urls.dropFirst().reversed() {
+            SavedRepositoriesStore.addOrPromote(url)
+        }
+        open(first)
     }
     
     
@@ -579,8 +589,8 @@ final class RepositoryViewModel {
         pendingDiscard = nil
         clearGraphState()
         if remember {
-            RecentRepositoriesStore.addOrPromote(url)
-            recentRepositoryURLs = RecentRepositoriesStore.load()
+            SavedRepositoriesStore.addOrPromote(url)
+            savedRepositoryURLs = SavedRepositoriesStore.load()
         }
         lastFetchDate = nil
         lastFetchError = nil
@@ -696,7 +706,9 @@ final class RepositoryViewModel {
     }
 
     func openMostRecentRepositoryIfNeeded() {
-        guard repositoryURL == nil, let mostRecent = recentRepositoryURLs.first else { return }
+        guard repositoryURL == nil,
+              let mostRecent = savedRepositoryURLs.first(where: { FileManager.default.fileExists(atPath: $0.path) })
+        else { return }
         open(mostRecent)
     }
     
@@ -741,9 +753,9 @@ final class RepositoryViewModel {
         pendingRemoteBranchDeletion = nil
     }
 
-    func forgetRecent(_ url: URL) {
-        RecentRepositoriesStore.remove(url)
-        recentRepositoryURLs = RecentRepositoriesStore.load()
+    func forgetRepository(_ url: URL) {
+        SavedRepositoriesStore.remove(url)
+        savedRepositoryURLs = SavedRepositoriesStore.load()
     }
     
     func loadGraph() async {
