@@ -68,7 +68,13 @@ struct ContentView: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                IssueLinkBanner(link: issueLink)
+                // One line under the toolbar: an offer when there is one,
+                // otherwise the branch's issue. The board is Jira already.
+                if issueLink.offer != nil {
+                    IssueLinkBanner(link: issueLink)
+                } else if viewModel.sidebarMode != .kanban {
+                    IssueContextBar(link: issueLink)
+                }
             }
             .animation(.snappy, value: issueLink.offer)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
@@ -157,11 +163,6 @@ struct ContentView: View {
         ToolbarItem(placement: .navigation) {
             worktreeButton
                 .reportingWidth(as: "worktree", into: $fixedItemWidths)
-        }
-
-        ToolbarItem(placement: .navigation) {
-            CurrentIssueButton(link: issueLink)
-                .reportingWidth(as: "issue", into: $fixedItemWidths)
         }
 
         // Without a title the toolbar packs everything to the left; a centre

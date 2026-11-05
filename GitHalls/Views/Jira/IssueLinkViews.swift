@@ -5,11 +5,11 @@
 
 import SwiftUI
 
-/// The checked-out branch's issues, beside the branch in the toolbar: key,
-/// status and, once there is one, the pull request. A click opens the first
-/// issue; the menu opens the others, links another one, or unlinks one linked
-/// by hand. A branch with no issue offers to link one.
-struct CurrentIssueButton: View {
+/// The checked-out branch's issue, in a thin line under the toolbar: status,
+/// key, title and, once there is one, the pull request. A click opens the
+/// first issue; the chevron opens the others, links another one, or unlinks
+/// one linked by hand. A branch with no issue offers to link one.
+struct IssueContextBar: View {
     @Bindable var link: IssueLinkCoordinator
     @Environment(\.openWindow) private var openWindow
     @State private var isLinking = false
@@ -19,53 +19,82 @@ struct CurrentIssueButton: View {
 
     var body: some View {
         if let branch, let repositoryURL, JiraCredentialsStore.isConfigured {
-            Group {
+            HStack(spacing: 8) {
                 if let first = link.currentIssues.first {
+                    Button {
+                        openWindow(id: "issue", value: first)
+                    } label: {
+                        summary(for: first)
+                    }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .help(link.currentIssues.map { "\($0.key) — \($0.summary)" }.joined(separator: "\n")
+                          + "\nClick to open the issue.")
+
+                    Spacer(minLength: 8)
+
+                    ForEach(PullRequestFlow.latestPerBase(link.currentPullRequests.filter { $0.state != .closed }).prefix(3),
+                            id: \.pullRequest.number) { entry in
+                        PullRequestBadge(pullRequest: entry.pullRequest)
+                    }
+
                     Menu {
                         menuItems(branch: branch, repositoryURL: repositoryURL)
                     } label: {
-                        label(for: first)
-                    } primaryAction: {
-                        openWindow(id: "issue", value: first)
+                        Image(systemName: "chevron.down")
                     }
-                    .menuIndicator(.visible)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
                     .fixedSize()
-                    .help(link.currentIssues.map { "\($0.key) — \($0.summary)" }.joined(separator: "\n")
-                          + "\nClick to open; the arrow lists every issue on this branch.")
+                    .pointerStyle(.link)
+                    .help("Every issue on this branch")
                 } else {
                     Button {
                         isLinking = true
                     } label: {
-                        Label("Link Issue", systemImage: "link")
+                        Label("Link an issue to \(branch)", systemImage: "link")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .foregroundStyle(.secondary)
                     .help("Link a Jira issue to \(branch)")
+
+                    Spacer(minLength: 0)
                 }
             }
-            .buttonStyle(.plain)
-            .pointerStyle(.link)
-            .padding(.horizontal, 10)
-            .popover(isPresented: $isLinking) {
+            .font(.callout)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .frame(minHeight: 24)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+            .popover(isPresented: $isLinking, arrowEdge: .bottom) {
                 LinkIssuePopover(branch: branch, repositoryURL: repositoryURL, link: link) { isLinking = false }
             }
         }
     }
 
-    private func label(for first: JiraIssue) -> some View {
+    private func summary(for first: JiraIssue) -> some View {
         HStack(spacing: 6) {
             Circle()
                 .fill(KanbanColumnView.color(for: first.statusCategory))
                 .frame(width: 7, height: 7)
             Text(first.key).fontDesign(.monospaced).bold()
             Text(first.status).foregroundStyle(.secondary)
+            Text("·").foregroundStyle(.tertiary)
+            Text(first.summary)
+                .foregroundStyle(.secondary)
+                .truncationMode(.tail)
             if link.currentIssues.count > 1 {
-                Text("+\(link.currentIssues.count - 1)").foregroundStyle(.secondary)
-            }
-            ForEach(PullRequestFlow.latestPerBase(link.currentPullRequests.filter { $0.state != .closed }).prefix(3),
-                    id: \.pullRequest.number) { entry in
-                PullRequestBadge(pullRequest: entry.pullRequest)
+                Text("+\(link.currentIssues.count - 1)")
+                    .foregroundStyle(.secondary)
+                    .help("\(link.currentIssues.count - 1) more issue\(link.currentIssues.count == 2 ? "" : "s") on this branch")
             }
         }
         .lineLimit(1)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
