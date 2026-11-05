@@ -67,13 +67,17 @@ struct ContentView: View {
                     KanbanBoardView(viewModel: jiraViewModel)
                 }
             }
+            // Fills the column so the line above stays at the top even when
+            // the detail is only an empty-state message.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .top, spacing: 0) {
                 // One line under the toolbar: an offer when there is one,
-                // otherwise the branch's issue. The board is Jira already.
+                // otherwise the branch's issue and any running timer. The
+                // board is Jira already, so there it is the timer alone.
                 if issueLink.offer != nil {
                     IssueLinkBanner(link: issueLink)
-                } else if viewModel.sidebarMode != .kanban {
-                    IssueContextBar(link: issueLink)
+                } else {
+                    IssueContextBar(link: issueLink, showsIssue: viewModel.sidebarMode != .kanban)
                 }
             }
             .animation(.snappy, value: issueLink.offer)
@@ -85,6 +89,7 @@ struct ContentView: View {
         .onChange(of: viewModel.branches) { _, _ in issueLink.branchesChanged() }
         .task {
             viewModel.openMostRecentRepositoryIfNeeded()
+            issueLink.clockify.startWatchingRunning()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
@@ -96,6 +101,8 @@ struct ContentView: View {
                 }
                 // A merge done in the browser shows up here.
                 await issueLink.refreshPullRequest()
+                // So does a timer started or stopped in Clockify.
+                await issueLink.clockify.refreshRunning()
             }
         }
         .toolbar { toolbarContent }

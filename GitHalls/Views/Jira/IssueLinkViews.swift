@@ -8,61 +8,34 @@ import SwiftUI
 /// The checked-out branch's issue, in a thin line under the toolbar: status,
 /// key, title and, once there is one, the pull request. A click opens the
 /// first issue; the chevron opens the others, links another one, or unlinks
-/// one linked by hand. A branch with no issue offers to link one.
+/// one linked by hand. A branch with no issue offers to link one. A running
+/// Clockify timer sits at the right end, and keeps the line up on its own.
 struct IssueContextBar: View {
     @Bindable var link: IssueLinkCoordinator
+    /// False on the board, which is Jira already: only the timer shows.
+    var showsIssue = true
     @Environment(\.openWindow) private var openWindow
     @State private var isLinking = false
 
     private var branch: String? { link.repository.currentBranch }
     private var repositoryURL: URL? { link.repository.repositoryURL }
 
+    /// The branch to show the issue of, when there is one to show.
+    private var issueContext: (branch: String, repositoryURL: URL)? {
+        guard showsIssue, let branch, let repositoryURL, JiraCredentialsStore.isConfigured else { return nil }
+        return (branch, repositoryURL)
+    }
+
     var body: some View {
-        if let branch, let repositoryURL, JiraCredentialsStore.isConfigured {
+        let context = issueContext
+        if context != nil || link.clockify.running != nil {
             HStack(spacing: 8) {
-                if let first = link.currentIssues.first {
-                    Button {
-                        openWindow(id: "issue", value: first)
-                    } label: {
-                        summary(for: first)
-                    }
-                    .buttonStyle(.plain)
-                    .pointerStyle(.link)
-                    .help(link.currentIssues.map { "\($0.key) — \($0.summary)" }.joined(separator: "\n")
-                          + "\nClick to open the issue.")
-
-                    Spacer(minLength: 8)
-
-                    ForEach(PullRequestFlow.latestPerBase(link.currentPullRequests.filter { $0.state != .closed }).prefix(3),
-                            id: \.pullRequest.number) { entry in
-                        PullRequestBadge(pullRequest: entry.pullRequest)
-                    }
-
-                    Menu {
-                        menuItems(branch: branch, repositoryURL: repositoryURL)
-                    } label: {
-                        Image(systemName: "chevron.down")
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .pointerStyle(.link)
-                    .help("Every issue on this branch")
+                if let context {
+                    issueContent(branch: context.branch, repositoryURL: context.repositoryURL)
                 } else {
-                    Button {
-                        isLinking = true
-                    } label: {
-                        Label("Link an issue to \(branch)", systemImage: "link")
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .buttonStyle(.plain)
-                    .pointerStyle(.link)
-                    .foregroundStyle(.secondary)
-                    .help("Link a Jira issue to \(branch)")
-
                     Spacer(minLength: 0)
                 }
+                RunningTimerPill(clockify: link.clockify)
             }
             .font(.callout)
             .padding(.horizontal, 12)
@@ -70,9 +43,58 @@ struct IssueContextBar: View {
             .frame(minHeight: 24)
             .background(.bar)
             .overlay(alignment: .bottom) { Divider() }
-            .popover(isPresented: $isLinking, arrowEdge: .bottom) {
-                LinkIssuePopover(branch: branch, repositoryURL: repositoryURL, link: link) { isLinking = false }
+        }
+    }
+
+    @ViewBuilder
+    private func issueContent(branch: String, repositoryURL: URL) -> some View {
+        Group {
+            if let first = link.currentIssues.first {
+                Button {
+                    openWindow(id: "issue", value: first)
+                } label: {
+                    summary(for: first)
+                }
+                .buttonStyle(.plain)
+                .pointerStyle(.link)
+                .help(link.currentIssues.map { "\($0.key) — \($0.summary)" }.joined(separator: "\n")
+                      + "\nClick to open the issue.")
+
+                Spacer(minLength: 8)
+
+                ForEach(PullRequestFlow.latestPerBase(link.currentPullRequests.filter { $0.state != .closed }).prefix(3),
+                        id: \.pullRequest.number) { entry in
+                    PullRequestBadge(pullRequest: entry.pullRequest)
+                }
+
+                Menu {
+                    menuItems(branch: branch, repositoryURL: repositoryURL)
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .pointerStyle(.link)
+                .help("Every issue on this branch")
+            } else {
+                Button {
+                    isLinking = true
+                } label: {
+                    Label("Link an issue to \(branch)", systemImage: "link")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .buttonStyle(.plain)
+                .pointerStyle(.link)
+                .foregroundStyle(.secondary)
+                .help("Link a Jira issue to \(branch)")
+
+                Spacer(minLength: 8)
             }
+        }
+        .popover(isPresented: $isLinking, arrowEdge: .bottom) {
+            LinkIssuePopover(branch: branch, repositoryURL: repositoryURL, link: link) { isLinking = false }
         }
     }
 

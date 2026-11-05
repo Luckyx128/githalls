@@ -75,9 +75,9 @@ struct GitHallsApp: App {
             }
         }
         MenuBarExtra {
-            MenuBarPanelView(viewModel: viewModel)
+            MenuBarPanelView(viewModel: viewModel, clockify: clockifyViewModel)
         } label: {
-            MenuBarLabelView(viewModel: viewModel)
+            MenuBarLabelView(viewModel: viewModel, clockify: clockifyViewModel)
         }
         .menuBarExtraStyle(.window)
     }

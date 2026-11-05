@@ -149,3 +149,12 @@ struct ClockifyHelperTests {
         #expect(parts == DateComponents(year: 2026, month: 10, day: 9, hour: 10, minute: 37))
     }
 }
+
+struct ClockifyShortClockTests {
+    @Test func readsHoursAndMinutes() {
+        #expect(ClockifyViewModel.shortClock(0) == "0:00")
+        #expect(ClockifyViewModel.shortClock(59) == "0:00")
+        #expect(ClockifyViewModel.shortClock(3_900) == "1:05")
+        #expect(ClockifyViewModel.shortClock(-10) == "0:00")
+    }
+}

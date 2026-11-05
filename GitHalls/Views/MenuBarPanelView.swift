@@ -8,9 +8,14 @@ import AppKit
 
 struct MenuBarPanelView: View {
     @Bindable var viewModel: RepositoryViewModel
+    @Bindable var clockify: ClockifyViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if clockify.running != nil {
+                MenuBarTimerSection(clockify: clockify)
+                Divider()
+            }
             header
             Divider()
             if viewModel.repositoryURL != nil {
@@ -26,6 +31,9 @@ struct MenuBarPanelView: View {
         .frame(width: 280)
         .task {
             await viewModel.refreshStatus()
+        }
+        .task {
+            await clockify.refreshRunning()
         }
     }
 

@@ -95,6 +95,37 @@ final class ClockifyViewModel {
         (self.projects, self.tags, self.running) = try await (projects, tags, running)
     }
 
+    private var watchTask: Task<Void, Never>?
+    private var tickTask: Task<Void, Never>?
+
+    /// Moves every 30 seconds while a timer runs, for the menu bar's clock.
+    /// A `TimelineView` there makes the status item redraw without end.
+    private(set) var menuBarNow = Date.now
+
+    /// Keeps `running` current while the app is open, so a timer started in
+    /// the browser or the Clockify app shows up within a minute. Calling it
+    /// again does nothing.
+    func startWatchingRunning() {
+        guard watchTask == nil else { return }
+        watchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.isConfigured {
+                    await self.load()
+                    await self.refreshRunning()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        tickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard let self else { return }
+                if self.running != nil { self.menuBarNow = .now }
+            }
+        }
+    }
+
     /// Asks again whether a timer runs; another app may have started or stopped it.
     func refreshRunning() async {
         guard let client = makeClient(), let workspaceID, let user else { return }
@@ -193,6 +224,12 @@ final class ClockifyViewModel {
     /// "SWEB" from "SWEB-6851".
     nonisolated static func jiraProjectKey(of issueKey: String) -> String {
         String(issueKey.split(separator: "-").first ?? Substring(issueKey))
+    }
+
+    /// "1:05", short enough for the menu bar.
+    nonisolated static func shortClock(_ interval: TimeInterval) -> String {
+        let minutes = max(0, Int(interval)) / 60
+        return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 
     /// "01:05:09", the way a timer reads.
