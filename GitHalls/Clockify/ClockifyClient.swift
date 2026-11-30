@@ -74,6 +74,22 @@ struct ClockifyClient {
         return try await list(path: path, query: ["in-progress": "true"]).compactMap(Self.entry(from:)).first
     }
 
+    /// Everything this user logged that starts between `from` and `to`.
+    func entries(workspaceID: String, userID: String, from: Date, to: Date) async throws -> [ClockifyTimeEntry] {
+        let path = "/workspaces/\(workspaceID)/user/\(userID)/time-entries"
+        var found: [ClockifyTimeEntry] = []
+        var page = 1
+        while true {
+            let batch = try await list(path: path, query: [
+                "start": Self.timestamp(from), "end": Self.timestamp(to),
+                "page": "\(page)", "page-size": "\(Self.listPageSize)"
+            ])
+            found += batch.compactMap(Self.entry(from:))
+            guard batch.count == Self.listPageSize else { return found }
+            page += 1
+        }
+    }
+
     /// Logs time when `entry.end` is set; starts a timer when it is not.
     func addEntry(workspaceID: String, _ entry: ClockifyNewEntry) async throws -> ClockifyTimeEntry {
         var request = request(path: "/workspaces/\(workspaceID)/time-entries", method: "POST")

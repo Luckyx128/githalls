@@ -7,7 +7,6 @@
 
 import SwiftUI
 
-@main
 struct GitHallsApp: App {
     @State private var viewModel = RepositoryViewModel()
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds GitHalls in Release and installs it to /Applications.
+# Builds GitHalls in Release, installs it to /Applications and puts the
+# `githalls` command in ~/.local/bin.
 #
 # Usage: scripts/install.sh [--no-open]
 set -euo pipefail
@@ -41,6 +42,12 @@ fi
 echo "Installing to $dest..."
 rm -rf "$dest"
 cp -R "$built" "$dest"
+
+# A script, not a symlink: the app finds its bundle from the path it runs at.
+cli="$HOME/.local/bin/githalls"
+mkdir -p "$(dirname "$cli")"
+printf '#!/bin/sh\n[ "$1" = clockify ] || { echo "Usage: githalls clockify <command>" >&2; exit 2; }\nexec "%s/Contents/MacOS/GitHalls" "$@"\n' "$dest" > "$cli"
+chmod +x "$cli"
 
 if [[ "$open_after" -eq 1 ]]; then
     open "$dest"

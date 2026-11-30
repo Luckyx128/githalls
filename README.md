@@ -76,6 +76,15 @@ app first, then reopens it; pass `--no-open` to skip that):
 scripts/install.sh
 ```
 
+It also puts a `githalls` command in `~/.local/bin`, which uses the Clockify
+account connected in the app:
+
+```bash
+githalls clockify status
+githalls clockify import week.json          # shows what would be logged
+githalls clockify import week.json --send   # logs it
+```
+
 Run the test suite (parsers and the Jira branch-name helper are covered
 with `Swift Testing`):
 
