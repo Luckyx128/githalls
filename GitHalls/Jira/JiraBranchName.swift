@@ -5,8 +5,12 @@
 
 import Foundation
 
-/// The word a branch name starts with, read off the issue type: "feature",
-/// "fix" or "chore".
+/// The word a branch name starts with: "feature", "fix" or "chore".
+///
+/// A type that says what the work is decides it: a Bug is a fix, a Story a
+/// feature. Most cards are a plain Task, though, and a Task can be either, so
+/// for those the title decides: "Corrigir…" is a fix, "Refatorar…" a chore,
+/// and anything else a feature, which is what most branches are.
 ///
 /// Deliberately not `ConventionalCommitType`. That list spells the type "feat"
 /// because the Conventional Commits spec requires it in a commit subject —
@@ -19,7 +23,8 @@ enum JiraBranchType {
     static let fix = "fix"
     static let chore = "chore"
 
-    /// Keys are already folded — `JiraText.fold` is what looks them up.
+    /// Types that say what the work is. Keys are already folded — `JiraText.fold`
+    /// is what looks them up.
     private static let byType: [String: String] = [
         "bug": fix,
         "bugfix": fix,
@@ -30,6 +35,7 @@ enum JiraBranchType {
         "incident": fix,
         "incidente": fix,
         "problema": fix,
+        "hotfix": fix,
 
         "story": feature,
         "historia": feature,
@@ -44,34 +50,64 @@ enum JiraBranchType {
         "enhancement": feature,
         "melhoria": feature,
 
-        "task": chore,
-        "tarefa": chore,
-        "sub-task": chore,
-        "subtask": chore,
-        "subtarefa": chore,
-        "sub-tarefa": chore,
         "chore": chore,
         "manutencao": chore
     ]
 
+    /// Types that say nothing about the work: the title has to.
+    private static let genericTypes: Set<String> = [
+        "task", "tarefa", "sub-task", "subtask", "subtarefa", "sub-tarefa"
+    ]
+
+    /// Title words that make a generic card a fix. Prefixes, so that
+    /// "corrigir", "corrige" and "correção" all count.
+    private static let fixPrefixes = [
+        "corrig", "correc", "consert", "bug", "erro", "falha", "hotfix",
+        "defeito", "crash", "problema", "quebr", "trava"
+    ]
+
+    /// Whole words only: "fixar" (to pin) is not a fix.
+    private static let fixWords: Set<String> = ["fix", "fixes", "fixed"]
+
+    private static let chorePrefixes = [
+        "chore", "refator", "refactor", "dependenc", "upgrade", "bump", "limpeza", "cleanup",
+        "manutenc"
+    ]
+
     private static let wordSeparators = CharacterSet(charactersIn: " -_/\\.,:;()[]")
 
-    static func of(_ issue: JiraIssue) -> String { of(issue.type) }
+    static func of(_ issue: JiraIssue) -> String { of(issue.type, summary: issue.summary) }
 
-    static func of(_ jiraType: String?) -> String {
+    static func of(_ jiraType: String?, summary: String? = nil) -> String {
         let folded = JiraText.fold(jiraType)
-        guard !folded.isEmpty else { return feature }
 
         if let exact = byType[folded] { return exact }
 
         // A project is free to invent "Bug de Produção" or "Story - Frontend",
         // so the words are tried one at a time. By word and not by substring:
         // "Debug tooling" contains "bug" and is not a bug.
-        for word in folded.components(separatedBy: wordSeparators) where !word.isEmpty {
-            if let byWord = byType[word] { return byWord }
+        if !genericTypes.contains(folded) {
+            for word in words(folded) {
+                if let byWord = byType[word] { return byWord }
+            }
         }
 
+        return fromTitle(summary)
+    }
+
+    /// A fix wins over a chore: "Corrigir dependência quebrada" is a fix.
+    static func fromTitle(_ summary: String?) -> String {
+        let titleWords = words(JiraText.fold(summary))
+        func mentions(_ prefixes: [String]) -> Bool {
+            titleWords.contains { word in prefixes.contains { word.hasPrefix($0) } }
+        }
+        if mentions(fixPrefixes) || titleWords.contains(where: fixWords.contains) { return fix }
+        if mentions(chorePrefixes) { return chore }
         return feature
+    }
+
+    private static func words(_ folded: String) -> [String] {
+        folded.components(separatedBy: wordSeparators).filter { !$0.isEmpty }
     }
 }
 
@@ -85,11 +121,11 @@ enum JiraBranchType {
 /// is created.
 enum JiraBranchName {
     static func suggest(for issue: JiraIssue) -> String {
-        suggest(key: issue.key, jiraType: issue.type)
+        suggest(key: issue.key, jiraType: issue.type, summary: issue.summary)
     }
 
-    static func suggest(key: String, jiraType: String?) -> String {
-        let type = JiraBranchType.of(jiraType)
+    static func suggest(key: String, jiraType: String?, summary: String? = nil) -> String {
+        let type = JiraBranchType.of(jiraType, summary: summary)
         let sanitized = sanitize(key)
 
         return sanitized.isEmpty ? type : "\(type)-\(sanitized)"
