@@ -116,6 +116,12 @@ actor GitHubService {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["gh"] + arguments
         process.currentDirectoryURL = directory
+        if let token {
+            // Runs as that account for this call only; gh's active one stays.
+            var environment = ProcessInfo.processInfo.environment
+            environment["GH_TOKEN"] = token
+            process.environment = environment
+        }
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
