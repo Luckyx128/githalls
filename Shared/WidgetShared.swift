@@ -108,16 +108,24 @@ nonisolated struct PullRequestsWidgetSnapshot: Codable, Equatable {
         /// Nil when the head commit has no checks.
         var checks: Checks?
         var updatedAt: Date
+        // Optional with a default: a snapshot written before they existed
+        // still reads, and the widget has no use for them.
+        /// The account or organization the repository belongs to.
+        var owner: String? = nil
+        var headBranch: String? = nil
+        var baseBranch: String? = nil
+        var additions: Int? = nil
+        var deletions: Int? = nil
 
         var id: String { url }
     }
 
     /// False when `gh` is missing or logged in to no account.
     var isAvailable: Bool
-    /// Newest first, at most twenty of each.
+    /// Newest first, at most fifty of each.
     var toReview: [PullRequest]
     var mine: [PullRequest]
-    /// How many there are in all; the lists stop at twenty.
+    /// How many there are in all; the lists stop at fifty.
     var toReviewCount: Int
     var mineCount: Int
     var updatedAt: Date
@@ -247,6 +255,12 @@ nonisolated enum WidgetLink {
         case openRepository(path: String)
         case showClockify
         case stopTimer
+        case showPullRequests(PullRequestList?)
+    }
+
+    /// Which list the Pull Requests section opens on.
+    enum PullRequestList: String, Codable, CaseIterable {
+        case toReview, mine
     }
 
     static func openRepository(_ path: String) -> URL {
@@ -260,6 +274,14 @@ nonisolated enum WidgetLink {
     static let showClockify = URL(string: "\(scheme)://clockify")!
     static let stopTimer = URL(string: "\(scheme)://clockify/stop")!
 
+    static func showPullRequests(_ list: PullRequestList? = nil) -> URL {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "pulls"
+        if let list { components.queryItems = [URLQueryItem(name: "list", value: list.rawValue)] }
+        return components.url!
+    }
+
     static func action(for url: URL) -> Action? {
         guard url.scheme == scheme else { return nil }
         switch url.host {
@@ -269,6 +291,10 @@ nonisolated enum WidgetLink {
             return path.map { .openRepository(path: $0) }
         case "clockify":
             return url.path == "/stop" ? .stopTimer : .showClockify
+        case "pulls":
+            let list = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "list" }?.value
+            return .showPullRequests(list.flatMap(PullRequestList.init(rawValue:)))
         default:
             return nil
         }

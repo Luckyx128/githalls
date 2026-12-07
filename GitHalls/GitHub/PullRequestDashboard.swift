@@ -19,7 +19,8 @@ nonisolated enum PullRequestDashboard {
         var mineCount: Int
     }
 
-    static let pageSize = 20
+    /// The app lists them all; GitHub's search stops at a hundred a page.
+    static let pageSize = 50
 
     /// Both searches in one request. `review-requested` counts requests made
     /// to a team the user is on, as GitHub's own "Review requests" tab does.
@@ -30,7 +31,8 @@ nonisolated enum PullRequestDashboard {
     }
     fragment pr on PullRequest {
       number title url isDraft updatedAt
-      repository { name }
+      headRefName baseRefName additions deletions
+      repository { name owner { login } }
       author { login }
       reviewDecision
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -91,7 +93,11 @@ nonisolated enum PullRequestDashboard {
         /// Every field optional: a search of type ISSUE answers `{}` for
         /// anything that is not a pull request.
         struct Node: Decodable {
-            struct Repository: Decodable { let name: String }
+            struct Repository: Decodable {
+                struct Owner: Decodable { let login: String }
+                let name: String
+                let owner: Owner?
+            }
             struct Author: Decodable { let login: String }
             struct Commits: Decodable {
                 struct Item: Decodable {
@@ -113,6 +119,10 @@ nonisolated enum PullRequestDashboard {
             let author: Author?
             let reviewDecision: String?
             let commits: Commits?
+            let headRefName: String?
+            let baseRefName: String?
+            let additions: Int?
+            let deletions: Int?
 
             var pullRequest: PullRequest? {
                 guard let number, let title, let url, let repository else { return nil }
@@ -123,7 +133,12 @@ nonisolated enum PullRequestDashboard {
                     isDraft: isDraft ?? false,
                     review: PullRequestDashboard.review(reviewDecision),
                     checks: PullRequestDashboard.checks(rollup),
-                    updatedAt: updatedAt ?? .distantPast
+                    updatedAt: updatedAt ?? .distantPast,
+                    owner: repository.owner?.login,
+                    headBranch: headRefName,
+                    baseBranch: baseRefName,
+                    additions: additions,
+                    deletions: deletions
                 )
             }
         }

@@ -23,6 +23,9 @@ struct GitHallsApp: App {
     /// Where git and Jira meet: the branch's issue, pushes as comments, offers.
     @State private var issueLink: IssueLinkCoordinator
 
+    /// Open pull requests across repositories, for the section and the widget.
+    @State private var pullRequestsViewModel: PullRequestsViewModel
+
     /// Feeds the desktop widgets and answers their links.
     @State private var widgetPublisher: WidgetPublisher
 
@@ -34,14 +37,16 @@ struct GitHallsApp: App {
         _jiraViewModel = State(initialValue: jira)
         _clockifyViewModel = State(initialValue: clockify)
         _issueLink = State(initialValue: IssueLinkCoordinator(jira: jira, repository: repository, clockify: clockify))
-        let widgets = WidgetPublisher(repository: repository, clockify: clockify, jira: jira)
+        let pullRequests = PullRequestsViewModel()
+        _pullRequestsViewModel = State(initialValue: pullRequests)
+        let widgets = WidgetPublisher(repository: repository, clockify: clockify, jira: jira, pullRequests: pullRequests)
         widgets.start()
         _widgetPublisher = State(initialValue: widgets)
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel, jiraViewModel: jiraViewModel)
+            ContentView(viewModel: viewModel, jiraViewModel: jiraViewModel, pullRequestsViewModel: pullRequestsViewModel)
                 .environment(issueLink)
         }
         // The title stays the window's name (Window menu, Mission Control);

@@ -56,16 +56,23 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   by status in a Kanban-style sidebar, and create a branch from a
   selected card with one click — the branch name is auto-suggested from
   the issue key and summary, and editable before you commit to it.
+- **Pull Requests section** — the PRs tab lists every open pull request
+  waiting for your review and every one of yours, across repositories and
+  `gh` accounts, with branches, review state, checks and line counts;
+  filter by text or by repository, and open one on GitHub or its
+  repository in GitHalls.
 - **Desktop widgets** — *Clockify Timer* (small, medium) shows the running
   timer with a Stop button and the time logged today; *Repositories*
   (small, medium, large) shows branch, changed files and push/pull counts
   of the repositories opened last, and a click opens one in GitHalls;
   *Pull Requests* (small, medium, large) lists the open PRs waiting for
   your review and your own, with review state and checks, for every
-  account logged in to `gh`, and a click opens one on GitHub; *Jira
+  account logged in to `gh`; a row opens its PR on GitHub and the rest of
+  the widget opens the PRs section in GitHalls; *Jira
   Issues* (small, medium, large) lists your issues in the active sprint,
   in progress first, with the days left and how many are done (outside a
-  sprint, your open assigned issues), and a click opens one in Jira. The
+  sprint, your open assigned issues), with the ones in progress
+  highlighted, and a click opens one in Jira. The
   widgets only read what the app writes to their App Group, so they stay
   current while GitHalls runs (it lives in the menu bar).
 

@@ -51,23 +51,24 @@ struct PullRequestsWidgetView: View {
     let entry: PullRequestsEntry
     @Environment(\.widgetFamily) private var family
 
-    private static let reviewRequestsURL = URL(string: "https://github.com/pulls/review-requested")!
-    private static let yoursURL = URL(string: "https://github.com/pulls")!
-
     var body: some View {
         if let snapshot = entry.snapshot {
             if !snapshot.isAvailable {
                 OpenGitHallsHint(systemImage: "arrow.triangle.pull", text: "Log in to the GitHub CLI: gh auth login")
             } else if family == .systemSmall {
                 counts(snapshot)
-                    .widgetURL(snapshot.toReviewCount > 0 ? Self.reviewRequestsURL : Self.yoursURL)
+                    .widgetURL(WidgetLink.showPullRequests(snapshot.toReviewCount > 0 ? .toReview : .mine))
             } else if snapshot.toReview.isEmpty && snapshot.mine.isEmpty {
                 VStack(alignment: .leading) {
                     header(snapshot)
                     OpenGitHallsHint(systemImage: "checkmark.circle", text: "No open pull requests")
                 }
+                .widgetURL(WidgetLink.showPullRequests())
             } else {
+                // A row opens its pull request on GitHub; anywhere else, the
+                // whole list in GitHalls.
                 list(snapshot)
+                    .widgetURL(WidgetLink.showPullRequests(snapshot.toReview.isEmpty ? .mine : .toReview))
             }
         } else {
             OpenGitHallsHint(systemImage: "arrow.triangle.pull", text: "Open GitHalls to show your pull requests")
@@ -125,13 +126,13 @@ struct PullRequestsWidgetView: View {
             header(snapshot)
                 .padding(.bottom, 4)
             if sectioned && !review.isEmpty {
-                sectionTitle("Review requested", count: snapshot.toReviewCount, url: Self.reviewRequestsURL)
+                sectionTitle("Review requested", count: snapshot.toReviewCount, url: WidgetLink.showPullRequests(.toReview))
             }
             ForEach(review) { pullRequest in
                 row(pullRequest, role: .toReview)
             }
             if sectioned && !mine.isEmpty {
-                sectionTitle("Yours", count: snapshot.mineCount, url: Self.yoursURL)
+                sectionTitle("Yours", count: snapshot.mineCount, url: WidgetLink.showPullRequests(.mine))
                     .padding(.top, review.isEmpty ? 0 : 6)
             }
             ForEach(mine) { pullRequest in

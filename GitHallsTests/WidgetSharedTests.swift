@@ -20,6 +20,14 @@ struct WidgetLinkTests {
         #expect(WidgetLink.action(for: WidgetLink.stopTimer) == .stopTimer)
     }
 
+    @Test func readsThePullRequestLinks() {
+        #expect(WidgetLink.action(for: WidgetLink.showPullRequests()) == .showPullRequests(nil))
+        #expect(WidgetLink.action(for: WidgetLink.showPullRequests(.mine)) == .showPullRequests(.mine))
+        #expect(WidgetLink.action(for: WidgetLink.showPullRequests(.toReview)) == .showPullRequests(.toReview))
+        // A list this version does not know still opens the section.
+        #expect(WidgetLink.action(for: URL(string: "githalls://pulls?list=drafts")!) == .showPullRequests(nil))
+    }
+
     @Test func ignoresOtherLinks() {
         #expect(WidgetLink.action(for: URL(string: "https://open?path=/x")!) == nil)
         #expect(WidgetLink.action(for: URL(string: "githalls://open")!) == nil)

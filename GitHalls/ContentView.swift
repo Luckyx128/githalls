@@ -10,6 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var viewModel: RepositoryViewModel
     @Bindable var jiraViewModel: JiraViewModel
+    @Bindable var pullRequestsViewModel: PullRequestsViewModel
     @Environment(IssueLinkCoordinator.self) private var issueLink
 
     /// What the branch's issue depends on: the same branch name in another
@@ -51,6 +52,8 @@ struct ContentView: View {
                     HistorySidebarView(viewModel: viewModel)
                 case .kanban:
                     KanbanSidebarView(viewModel: jiraViewModel)
+                case .pullRequests:
+                    PullRequestsSidebarView(viewModel: pullRequestsViewModel)
                 }
             }
             // Capped: past this the detail runs out of room and the split
@@ -65,6 +68,8 @@ struct ContentView: View {
                     CommitDetailView(viewModel: viewModel)
                 case .kanban:
                     KanbanBoardView(viewModel: jiraViewModel)
+                case .pullRequests:
+                    PullRequestsListView(viewModel: pullRequestsViewModel, repository: viewModel)
                 }
             }
             // Fills the column so the line above stays at the top even when
@@ -142,6 +147,7 @@ struct ContentView: View {
             Text("Changes").tag(SidebarMode.changes)
             Text("History").tag(SidebarMode.history)
             Text("Kanban").tag(SidebarMode.kanban)
+            Text("PRs").tag(SidebarMode.pullRequests)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -378,5 +384,6 @@ private extension View {
 }
 
 #Preview {
-    ContentView(viewModel: RepositoryViewModel(), jiraViewModel: JiraViewModel())
+    ContentView(viewModel: RepositoryViewModel(), jiraViewModel: JiraViewModel(),
+                pullRequestsViewModel: PullRequestsViewModel())
 }

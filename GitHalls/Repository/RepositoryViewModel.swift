@@ -9,7 +9,7 @@ import Foundation
 import Observation
 
 enum SidebarMode: Hashable {
-    case changes, history, kanban
+    case changes, history, kanban, pullRequests
 }
 
 @Observable

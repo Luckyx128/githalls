@@ -25,8 +25,8 @@ final class WidgetPublisher {
     private let repository: RepositoryViewModel
     private let clockify: ClockifyViewModel
     private let jira: JiraViewModel
+    private let pullRequests: PullRequestsViewModel
     private let git = GitService()
-    private let github = GitHubService()
 
     private var started = false
     private var lastClockify: ClockifyWidgetSnapshot?
@@ -40,10 +40,12 @@ final class WidgetPublisher {
     /// The sprint changes every two weeks; asking once in a while is enough.
     private var jiraSprint: (issueKey: String, sprint: JiraSprint?, askedAt: Date)?
 
-    init(repository: RepositoryViewModel, clockify: ClockifyViewModel, jira: JiraViewModel) {
+    init(repository: RepositoryViewModel, clockify: ClockifyViewModel, jira: JiraViewModel,
+         pullRequests: PullRequestsViewModel) {
         self.repository = repository
         self.clockify = clockify
         self.jira = jira
+        self.pullRequests = pullRequests
         Self.shared = self
     }
 
@@ -84,6 +86,13 @@ final class WidgetPublisher {
             _ = jira.groups
         } onChange: { [weak self] in
             self?.scheduleJira()
+        }
+
+        // The section's own refresh answers the widget too.
+        track { [pullRequests] in
+            _ = pullRequests.snapshot
+        } onChange: { [weak self] in
+            self?.publishPullRequests()
         }
 
         // Reviews, checks and merges happen on GitHub, not here.
@@ -252,19 +261,13 @@ final class WidgetPublisher {
 
     private func refreshPullRequests() async {
         pullRequestsAskedAt = .now
-        let snapshot: PullRequestsWidgetSnapshot
-        if let found = await github.pullRequestDashboard() {
-            snapshot = found
-        } else if await github.hasAccounts() {
-            // gh is logged in but did not answer (offline, rate limit): keep what
-            // the widget shows instead of emptying it.
-            return
-        } else {
-            snapshot = PullRequestsWidgetSnapshot(
-                isAvailable: false, toReview: [], mine: [], toReviewCount: 0, mineCount: 0, updatedAt: .now
-            )
-        }
-        guard snapshot.content != lastPullRequests?.content,
+        await pullRequests.refresh()
+        publishPullRequests()
+    }
+
+    private func publishPullRequests() {
+        guard let snapshot = pullRequests.snapshot,
+              snapshot.content != lastPullRequests?.content,
               WidgetSnapshotStore.write(snapshot, to: WidgetSnapshotStore.pullRequestsFile)
         else { return }
         lastPullRequests = snapshot
@@ -347,6 +350,11 @@ final class WidgetPublisher {
             showMainWindow()
         case .stopTimer:
             Task { await stopTimer() }
+        case .showPullRequests(let list):
+            if let list { pullRequests.selection = .list(list) }
+            repository.sidebarMode = .pullRequests
+            showMainWindow()
+            Task { await refreshPullRequests() }
         case nil:
             break
         }
