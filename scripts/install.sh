@@ -48,6 +48,21 @@ echo "Installing to $dest..."
 rm -rf "$dest"
 cp -R "$built" "$dest"
 
+# Only the installed copy of the widget extension stays registered: macOS
+# picks among copies with the same bundle id, and a build folder's can be an
+# older one. Then the running extension, still on the old code, is stopped:
+# the system starts the new one when a widget next draws.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+widget_id="luckxy.tech.GitHalls.Widget"
+pluginkit -m -A -D -v -i "$widget_id" 2>/dev/null | awk -F'\t' 'NF >= 4 {print $NF}' | while read -r appex; do
+    [[ "$appex" == "$dest"/* ]] && continue
+    pluginkit -r "$appex" 2>/dev/null || true
+    "$lsregister" -u "${appex%/Contents/PlugIns/*}" 2>/dev/null || true
+done
+"$lsregister" -f "$dest"
+pluginkit -a "$dest/Contents/PlugIns/GitHallsWidget.appex" 2>/dev/null || true
+pkill -f "GitHallsWidget.appex/Contents/MacOS/GitHallsWidget" 2>/dev/null || true
+
 # A script, not a symlink: the app finds its bundle from the path it runs at.
 cli="$HOME/.local/bin/githalls"
 mkdir -p "$(dirname "$cli")"
