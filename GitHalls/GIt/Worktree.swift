@@ -109,6 +109,15 @@ nonisolated enum WorktreeParser {
         return WorktreeSummary(changedFiles: changed, ahead: ahead, behind: behind)
     }
 
+    /// The branch from `# branch.head`; nil for a detached HEAD.
+    static func branchHead(fromStatusV2 raw: String) -> String? {
+        for line in raw.split(separator: "\n") where line.hasPrefix("# branch.head ") {
+            let name = String(line.dropFirst("# branch.head ".count))
+            return name == "(detached)" ? nil : name
+        }
+        return nil
+    }
+
     private static func split(_ line: Substring) -> (String, String?) {
         guard let space = line.firstIndex(of: " ") else { return (String(line), nil) }
         return (String(line[..<space]), String(line[line.index(after: space)...]))

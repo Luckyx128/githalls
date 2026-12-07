@@ -1140,4 +1140,13 @@ extension GitService {
         ), result.terminationStatus == 0 else { return nil }
         return WorktreeParser.summary(fromStatusV2: result.standardOutput)
     }
+
+    /// The same summary plus the branch, from one `git status`.
+    func branchSummary(at repoURL: URL) async -> (branch: String?, summary: WorktreeSummary)? {
+        guard let result = try? await run(
+            ["status", "--porcelain=v2", "--branch", "--untracked-files=all"], in: repoURL
+        ), result.terminationStatus == 0 else { return nil }
+        return (WorktreeParser.branchHead(fromStatusV2: result.standardOutput),
+                WorktreeParser.summary(fromStatusV2: result.standardOutput))
+    }
 }

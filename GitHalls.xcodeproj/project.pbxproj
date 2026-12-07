@@ -8,9 +8,17 @@
 
 /* Begin PBXBuildFile section */
 		AA0000000000000000000003 /* Highlightr in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000002 /* Highlightr */; };
+		AA8670AAB7245772C1B212A3 /* GitHallsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7D76E95B05C7E328C178F90E /* GitHallsWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		C80E0AAB6A5E4955C03B20B1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EE8D0E74303F612C0032E154 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DD76CDF2C4A0BDB1D11320A3;
+			remoteInfo = GitHallsWidget;
+		};
 		EE8D0E8C303F612F0032E154 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = EE8D0E74303F612C0032E154 /* Project object */;
@@ -27,13 +35,38 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		26C13B50CE227E19478E35E2 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA8670AAB7245772C1B212A3 /* GitHallsWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		7D76E95B05C7E328C178F90E /* GitHallsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; name = GitHallsWidget.appex; path = GitHallsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE8D0E7C303F612C0032E154 /* GitHalls.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GitHalls.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE8D0E8B303F612F0032E154 /* GitHallsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GitHallsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE8D0E95303F612F0032E154 /* GitHallsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GitHallsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		761FFA0E3E0DEEC001FBE8F6 /* GitHallsWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GitHallsWidget;
+			sourceTree = "<group>";
+		};
+		C523E2926E0AD7ACBDAA6F4C /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		EE8D0E8E303F612F0032E154 /* GitHallsTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = GitHallsTests;
@@ -52,6 +85,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		AD5028B1E6ED8B843CC1FEBB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EE8D0E79303F612C0032E154 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -84,6 +124,8 @@
 				EE8D0E8E303F612F0032E154 /* GitHallsTests */,
 				EE8D0E98303F612F0032E154 /* GitHallsUITests */,
 				EE8D0E7D303F612C0032E154 /* Products */,
+				C523E2926E0AD7ACBDAA6F4C /* Shared */,
+				761FFA0E3E0DEEC001FBE8F6 /* GitHallsWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -93,6 +135,7 @@
 				EE8D0E7C303F612C0032E154 /* GitHalls.app */,
 				EE8D0E8B303F612F0032E154 /* GitHallsTests.xctest */,
 				EE8D0E95303F612F0032E154 /* GitHallsUITests.xctest */,
+				7D76E95B05C7E328C178F90E /* GitHallsWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -100,6 +143,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		DD76CDF2C4A0BDB1D11320A3 /* GitHallsWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 483AC126268490C37794D0F4 /* Build configuration list for PBXNativeTarget "GitHallsWidget" */;
+			buildPhases = (
+				1524C22368344FAFDB783261 /* Sources */,
+				AD5028B1E6ED8B843CC1FEBB /* Frameworks */,
+				406474B3562A98670F47612C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				761FFA0E3E0DEEC001FBE8F6 /* GitHallsWidget */,
+				C523E2926E0AD7ACBDAA6F4C /* Shared */,
+			);
+			name = GitHallsWidget;
+			productName = GitHallsWidget;
+			productReference = 7D76E95B05C7E328C178F90E /* GitHallsWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		EE8D0E7B303F612C0032E154 /* GitHalls */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EE8D0E9F303F612F0032E154 /* Build configuration list for PBXNativeTarget "GitHalls" */;
@@ -107,13 +171,16 @@
 				EE8D0E78303F612C0032E154 /* Sources */,
 				EE8D0E79303F612C0032E154 /* Frameworks */,
 				EE8D0E7A303F612C0032E154 /* Resources */,
+				26C13B50CE227E19478E35E2 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0B76F26BC2429577B6F8D2DD /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				EE8D0EF6303F7CBA0032E154 /* GitHalls */,
+				C523E2926E0AD7ACBDAA6F4C /* Shared */,
 			);
 			name = GitHalls;
 			packageProductDependencies = (
@@ -140,8 +207,6 @@
 				EE8D0E8E303F612F0032E154 /* GitHallsTests */,
 			);
 			name = GitHallsTests;
-			packageProductDependencies = (
-			);
 			productName = GitHallsTests;
 			productReference = EE8D0E8B303F612F0032E154 /* GitHallsTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -163,8 +228,6 @@
 				EE8D0E98303F612F0032E154 /* GitHallsUITests */,
 			);
 			name = GitHallsUITests;
-			packageProductDependencies = (
-			);
 			productName = GitHallsUITests;
 			productReference = EE8D0E95303F612F0032E154 /* GitHallsUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -212,11 +275,19 @@
 				EE8D0E7B303F612C0032E154 /* GitHalls */,
 				EE8D0E8A303F612F0032E154 /* GitHallsTests */,
 				EE8D0E94303F612F0032E154 /* GitHallsUITests */,
+				DD76CDF2C4A0BDB1D11320A3 /* GitHallsWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		406474B3562A98670F47612C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EE8D0E7A303F612C0032E154 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -241,6 +312,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1524C22368344FAFDB783261 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EE8D0E78303F612C0032E154 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -265,6 +343,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0B76F26BC2429577B6F8D2DD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = GitHallsWidget;
+			target = DD76CDF2C4A0BDB1D11320A3 /* GitHallsWidget */;
+			targetProxy = C80E0AAB6A5E4955C03B20B1 /* PBXContainerItemProxy */;
+		};
 		EE8D0E8D303F612F0032E154 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = EE8D0E7B303F612C0032E154 /* GitHalls */;
@@ -278,6 +362,68 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0F53F04D8619E8D8C251D99E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/GitHallsWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SZP36H8YNG;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GitHallsWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GitHalls;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = luckxy.tech.GitHalls.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		60314CD68E47215BA5B2EDC2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/GitHallsWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SZP36H8YNG;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GitHallsWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GitHalls;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = luckxy.tech.GitHalls.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		EE8D0E9D303F612F0032E154 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -401,12 +547,16 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Config/GitHalls.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SZP36H8YNG;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GitHalls-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -415,6 +565,7 @@
 				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = luckxy.tech.GitHalls;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -430,12 +581,16 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Config/GitHalls.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SZP36H8YNG;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GitHalls-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -444,6 +599,7 @@
 				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = luckxy.tech.GitHalls;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -533,6 +689,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		483AC126268490C37794D0F4 /* Build configuration list for PBXNativeTarget "GitHallsWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60314CD68E47215BA5B2EDC2 /* Release */,
+				0F53F04D8619E8D8C251D99E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		EE8D0E77303F612C0032E154 /* Build configuration list for PBXProject "GitHalls" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

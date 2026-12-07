@@ -133,6 +133,31 @@ final class ClockifyViewModel {
         do { running = try await client.runningEntry(workspaceID: workspaceID, userID: user.id) } catch {}
     }
 
+    /// Time in entries finished today, the part before midnight left out. Nil
+    /// when Clockify did not answer.
+    func loggedToday(now: Date = .now, calendar: Calendar = .current) async -> TimeInterval? {
+        guard let client = makeClient(), let workspaceID, let user else { return nil }
+        let startOfDay = calendar.startOfDay(for: now)
+        // A day earlier too: an entry that runs past midnight starts there.
+        guard let entries = try? await client.entries(
+            workspaceID: workspaceID, userID: user.id,
+            from: startOfDay.addingTimeInterval(-86_400), to: now
+        ) else { return nil }
+        return Self.finishedTime(in: entries, since: startOfDay)
+    }
+
+    /// The finished part of `entries` after `start`; a running timer adds nothing.
+    nonisolated static func finishedTime(in entries: [ClockifyTimeEntry], since start: Date) -> TimeInterval {
+        entries.reduce(0) { total, entry in
+            guard let end = entry.end, end > start else { return total }
+            return total + end.timeIntervalSince(max(entry.start, start))
+        }
+    }
+
+    func projectName(id: String?) -> String? {
+        id.flatMap { id in projects.first { $0.id == id }?.name }
+    }
+
     func tasks(projectID: String, matching name: String? = nil) async throws -> [ClockifyTask] {
         guard let client = makeClient(), let workspaceID else { throw ClockifyError.notConnected }
         return try await client.tasks(workspaceID: workspaceID, projectID: projectID, name: name)

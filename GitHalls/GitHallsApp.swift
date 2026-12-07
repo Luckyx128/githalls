@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct GitHallsApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     @State private var viewModel = RepositoryViewModel()
 
     /// Held here, not in ContentView: the issue windows are scenes of their own
@@ -21,6 +23,9 @@ struct GitHallsApp: App {
     /// Where git and Jira meet: the branch's issue, pushes as comments, offers.
     @State private var issueLink: IssueLinkCoordinator
 
+    /// Feeds the desktop widgets and answers their links.
+    @State private var widgetPublisher: WidgetPublisher
+
     init() {
         let repository = RepositoryViewModel()
         let jira = JiraViewModel()
@@ -29,6 +34,9 @@ struct GitHallsApp: App {
         _jiraViewModel = State(initialValue: jira)
         _clockifyViewModel = State(initialValue: clockify)
         _issueLink = State(initialValue: IssueLinkCoordinator(jira: jira, repository: repository, clockify: clockify))
+        let widgets = WidgetPublisher(repository: repository, clockify: clockify)
+        widgets.start()
+        _widgetPublisher = State(initialValue: widgets)
     }
 
     var body: some Scene {

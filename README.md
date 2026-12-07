@@ -56,6 +56,12 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   by status in a Kanban-style sidebar, and create a branch from a
   selected card with one click — the branch name is auto-suggested from
   the issue key and summary, and editable before you commit to it.
+- **Desktop widgets** — *Clockify Timer* (small, medium) shows the running
+  timer with a Stop button and the time logged today; *Repositories*
+  (small, medium, large) shows branch, changed files and push/pull counts
+  of the repositories opened last, and a click opens one in GitHalls. The
+  widgets only read what the app writes to their App Group, so they stay
+  current while GitHalls runs (it lives in the menu bar).
 
 ## Build & run
 
@@ -96,6 +102,12 @@ The app is unsandboxed (`ENABLE_APP_SANDBOX = NO`) — this is required to
 spawn `git` as a subprocess, and it's the same tradeoff GitHub Desktop,
 Fork, and Tower make. It means GitHalls isn't distributed through the Mac
 App Store, only as a direct download.
+
+The widget extension is sandboxed and shares an App Group
+(`<team>.luckxy.tech.GitHalls`) with the app, so both targets are signed
+with an *Apple Development* identity of team `SZP36H8YNG` (manual signing,
+no provisioning profile needed). To build with another team, change
+`DEVELOPMENT_TEAM` on the `GitHalls` and `GitHallsWidget` targets.
 
 ## Architecture
 
