@@ -267,3 +267,32 @@ extension GitHubService {
         return (try? JSONDecoder().decode([PullRequestStatus].self, from: data)) ?? []
     }
 }
+
+extension GitHubService {
+    /// The open pull requests waiting on the user's review and the ones they
+    /// opened, from every account logged in to `gh` (each through its own
+    /// token, so the active account is never switched). Nil when `gh` is
+    /// missing or no account answered.
+    func pullRequestDashboard() async -> PullRequestsWidgetSnapshot? {
+        let logins = await loginList()
+        let accounts: [String?] = logins.isEmpty ? [nil] : logins
+        var pages: [PullRequestDashboard.Page] = []
+        for login in accounts {
+            let token: String? = if let login { await token(for: login) } else { nil }
+            if login != nil && token == nil { continue }
+            guard let result = try? await execute(
+                ["api", "graphql", "-f", "query=\(PullRequestDashboard.query)"],
+                in: FileManager.default.temporaryDirectory, token: token
+            ), result.terminationStatus == 0,
+                  let page = PullRequestDashboard.page(fromJSON: Data(result.standardOutput.utf8))
+            else { continue }
+            pages.append(page)
+        }
+        return pages.isEmpty ? nil : PullRequestDashboard.merge(pages)
+    }
+
+    /// `gh` is installed and logged in to at least one account.
+    func hasAccounts() async -> Bool {
+        !(await loginList()).isEmpty
+    }
+}

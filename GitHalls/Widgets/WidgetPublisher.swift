@@ -25,12 +25,15 @@ final class WidgetPublisher {
     private let repository: RepositoryViewModel
     private let clockify: ClockifyViewModel
     private let git = GitService()
+    private let github = GitHubService()
 
     private var started = false
     private var lastClockify: ClockifyWidgetSnapshot?
     private var lastRepositories: RepositoriesWidgetSnapshot?
     private var loggedToday: (day: Date, time: TimeInterval)?
     private var repositoriesTask: Task<Void, Never>?
+    private var lastPullRequests: PullRequestsWidgetSnapshot?
+    private var pullRequestsAskedAt: Date?
 
     init(repository: RepositoryViewModel, clockify: ClockifyViewModel) {
         self.repository = repository
@@ -68,6 +71,22 @@ final class WidgetPublisher {
             while !Task.isCancelled {
                 await self?.refreshRepositories()
                 try? await Task.sleep(for: .seconds(120))
+            }
+        }
+        // Reviews, checks and merges happen on GitHub, not here.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshPullRequests()
+                try? await Task.sleep(for: .seconds(180))
+            }
+        }
+        // Coming back to the app is when someone just pushed or opened one.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let asked = self.pullRequestsAskedAt, Date.now.timeIntervalSince(asked) > 60 else { return }
+                await self.refreshPullRequests()
             }
         }
         // Time logged from the web app or the CLI, and the day turning over.
@@ -205,6 +224,29 @@ final class WidgetPublisher {
         else { return }
         lastRepositories = snapshot
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.repositories)
+    }
+
+    // MARK: - Pull requests
+
+    private func refreshPullRequests() async {
+        pullRequestsAskedAt = .now
+        let snapshot: PullRequestsWidgetSnapshot
+        if let found = await github.pullRequestDashboard() {
+            snapshot = found
+        } else if await github.hasAccounts() {
+            // gh is logged in but did not answer (offline, rate limit): keep what
+            // the widget shows instead of emptying it.
+            return
+        } else {
+            snapshot = PullRequestsWidgetSnapshot(
+                isAvailable: false, toReview: [], mine: [], toReviewCount: 0, mineCount: 0, updatedAt: .now
+            )
+        }
+        guard snapshot.content != lastPullRequests?.content,
+              WidgetSnapshotStore.write(snapshot, to: WidgetSnapshotStore.pullRequestsFile)
+        else { return }
+        lastPullRequests = snapshot
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.pullRequests)
     }
 
     // MARK: - Links from the widgets

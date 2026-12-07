@@ -11,6 +11,7 @@ struct GitHallsWidgetBundle: WidgetBundle {
     var body: some Widget {
         ClockifyWidget()
         RepositoriesWidget()
+        PullRequestsWidget()
     }
 }
 

@@ -59,7 +59,10 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
 - **Desktop widgets** — *Clockify Timer* (small, medium) shows the running
   timer with a Stop button and the time logged today; *Repositories*
   (small, medium, large) shows branch, changed files and push/pull counts
-  of the repositories opened last, and a click opens one in GitHalls. The
+  of the repositories opened last, and a click opens one in GitHalls;
+  *Pull Requests* (small, medium, large) lists the open PRs waiting for
+  your review and your own, with review state and checks, for every
+  account logged in to `gh`, and a click opens one on GitHub. The
   widgets only read what the app writes to their App Group, so they stay
   current while GitHalls runs (it lives in the menu bar).
 

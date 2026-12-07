@@ -13,6 +13,7 @@ import Foundation
 nonisolated enum WidgetKind {
     static let clockify = "ClockifyTimer"
     static let repositories = "Repositories"
+    static let pullRequests = "PullRequests"
 }
 
 /// The running Clockify timer and the time logged today.
@@ -83,12 +84,57 @@ nonisolated struct RepositoriesWidgetSnapshot: Codable, Equatable {
     }
 }
 
+/// Open pull requests on GitHub, for every account logged in to `gh`: the
+/// ones waiting for the user's review, and the user's own.
+nonisolated struct PullRequestsWidgetSnapshot: Codable, Equatable {
+    struct PullRequest: Codable, Equatable, Identifiable {
+        enum Review: String, Codable {
+            case approved, changesRequested, required, none
+        }
+
+        enum Checks: String, Codable {
+            case success, failure, pending
+        }
+
+        var url: String
+        var number: Int
+        var title: String
+        /// "WS-MTRGO-2.0", without the owner.
+        var repository: String
+        var author: String?
+        var isDraft: Bool
+        var review: Review
+        /// Nil when the head commit has no checks.
+        var checks: Checks?
+        var updatedAt: Date
+
+        var id: String { url }
+    }
+
+    /// False when `gh` is missing or logged in to no account.
+    var isAvailable: Bool
+    /// Newest first, at most twenty of each.
+    var toReview: [PullRequest]
+    var mine: [PullRequest]
+    /// How many there are in all; the lists stop at twenty.
+    var toReviewCount: Int
+    var mineCount: Int
+    var updatedAt: Date
+
+    var content: PullRequestsWidgetSnapshot {
+        var copy = self
+        copy.updatedAt = .distantPast
+        return copy
+    }
+}
+
 /// Reads and writes the snapshots in the App Group container. The group comes
 /// from the `GitHallsAppGroup` Info.plist key, which carries the team prefix
 /// the build was signed with.
 nonisolated enum WidgetSnapshotStore {
     static let clockifyFile = "clockify.json"
     static let repositoriesFile = "repositories.json"
+    static let pullRequestsFile = "pull-requests.json"
 
     static var groupID: String? {
         Bundle.main.object(forInfoDictionaryKey: "GitHallsAppGroup") as? String
