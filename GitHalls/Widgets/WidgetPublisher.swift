@@ -24,6 +24,7 @@ final class WidgetPublisher {
 
     private let repository: RepositoryViewModel
     private let clockify: ClockifyViewModel
+    private let jira: JiraViewModel
     private let git = GitService()
     private let github = GitHubService()
 
@@ -34,10 +35,15 @@ final class WidgetPublisher {
     private var repositoriesTask: Task<Void, Never>?
     private var lastPullRequests: PullRequestsWidgetSnapshot?
     private var pullRequestsAskedAt: Date?
+    private var lastJira: JiraWidgetSnapshot?
+    private var jiraTask: Task<Void, Never>?
+    /// The sprint changes every two weeks; asking once in a while is enough.
+    private var jiraSprint: (issueKey: String, sprint: JiraSprint?, askedAt: Date)?
 
-    init(repository: RepositoryViewModel, clockify: ClockifyViewModel) {
+    init(repository: RepositoryViewModel, clockify: ClockifyViewModel, jira: JiraViewModel) {
         self.repository = repository
         self.clockify = clockify
+        self.jira = jira
         Self.shared = self
     }
 
@@ -73,6 +79,13 @@ final class WidgetPublisher {
                 try? await Task.sleep(for: .seconds(120))
             }
         }
+        // A card moved on the board, or the board was reloaded.
+        track { [jira] in
+            _ = jira.groups
+        } onChange: { [weak self] in
+            self?.scheduleJira()
+        }
+
         // Reviews, checks and merges happen on GitHub, not here.
         Task { [weak self] in
             while !Task.isCancelled {
@@ -86,7 +99,16 @@ final class WidgetPublisher {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self, let asked = self.pullRequestsAskedAt, Date.now.timeIntervalSince(asked) > 60 else { return }
-                await self.refreshPullRequests()
+                async let pullRequests: Void = self.refreshPullRequests()
+                async let jira: Void = self.refreshJira()
+                _ = await (pullRequests, jira)
+            }
+        }
+        // Issues move on the web and in other people's hands.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshJira()
+                try? await Task.sleep(for: .seconds(300))
             }
         }
         // Time logged from the web app or the CLI, and the day turning over.
@@ -247,6 +269,66 @@ final class WidgetPublisher {
         else { return }
         lastPullRequests = snapshot
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.pullRequests)
+    }
+
+    // MARK: - Jira
+
+    private func scheduleJira() {
+        jiraTask?.cancel()
+        jiraTask = Task { [weak self] in
+            // A move answers in a moment; Jira's search catches up a little later.
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            await self?.refreshJira()
+        }
+    }
+
+    private func refreshJira() async {
+        let snapshot: JiraWidgetSnapshot
+        if let client = jira.clientFactory() {
+            do {
+                snapshot = try await jiraSnapshot(client: client)
+            } catch JiraError.unauthorized {
+                snapshot = .disconnected
+            } catch {
+                // Offline or rate limited: keep what the widget shows.
+                return
+            }
+        } else {
+            snapshot = .disconnected
+        }
+        guard snapshot.content != lastJira?.content,
+              WidgetSnapshotStore.write(snapshot, to: WidgetSnapshotStore.jiraFile)
+        else { return }
+        lastJira = snapshot
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.jira)
+    }
+
+    private func jiraSnapshot(client: JiraClient) async throws -> JiraWidgetSnapshot {
+        let now = Date.now
+        let site = client.credentials.site
+        let inSprint = try await client.search(jql: JiraWidgetSource.sprintJQL, limit: JiraWidgetSource.searchLimit)
+        guard let first = inSprint.first else {
+            let assigned = try await client.search(jql: JiraWidgetSource.assignedJQL, limit: JiraWidgetSource.issueLimit)
+            return JiraWidgetSource.snapshot(issues: assigned, sprint: nil, site: site, now: now)
+        }
+        return JiraWidgetSource.snapshot(issues: inSprint, sprint: await sprint(of: first.key, client: client, now: now),
+                                         site: site, now: now)
+    }
+
+    /// The sprint shown above the issues. Not worth failing the widget over:
+    /// without it the issues show with no name or end date.
+    private func sprint(of issueKey: String, client: JiraClient, now: Date) async -> JiraSprint? {
+        if let cached = jiraSprint, cached.issueKey == issueKey, now.timeIntervalSince(cached.askedAt) < 1800,
+           cached.sprint.map({ ($0.endDate ?? .distantFuture) > now }) ?? true {
+            return cached.sprint
+        }
+        var sprint = try? await client.activeSprint(ofIssue: issueKey)
+        if sprint == nil, let project = JiraQuickCreate.projectKey(from: [issueKey]) {
+            sprint = (try? await client.openSprints(projectKey: project)).flatMap(JiraWidgetSource.onlyActive)
+        }
+        jiraSprint = (issueKey, sprint, now)
+        return sprint
     }
 
     // MARK: - Links from the widgets

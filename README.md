@@ -62,7 +62,10 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   of the repositories opened last, and a click opens one in GitHalls;
   *Pull Requests* (small, medium, large) lists the open PRs waiting for
   your review and your own, with review state and checks, for every
-  account logged in to `gh`, and a click opens one on GitHub. The
+  account logged in to `gh`, and a click opens one on GitHub; *Jira
+  Issues* (small, medium, large) lists your issues in the active sprint,
+  in progress first, with the days left and how many are done (outside a
+  sprint, your open assigned issues), and a click opens one in Jira. The
   widgets only read what the app writes to their App Group, so they stay
   current while GitHalls runs (it lives in the menu bar).
 

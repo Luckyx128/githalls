@@ -14,6 +14,7 @@ nonisolated enum WidgetKind {
     static let clockify = "ClockifyTimer"
     static let repositories = "Repositories"
     static let pullRequests = "PullRequests"
+    static let jira = "JiraIssues"
 }
 
 /// The running Clockify timer and the time logged today.
@@ -128,6 +129,68 @@ nonisolated struct PullRequestsWidgetSnapshot: Codable, Equatable {
     }
 }
 
+/// The user's Jira issues in the active sprint, or, with no sprint, the open
+/// ones assigned to them.
+nonisolated struct JiraWidgetSnapshot: Codable, Equatable {
+    struct Issue: Codable, Equatable, Identifiable {
+        /// Jira's status category, the part of a status every project shares.
+        enum Category: String, Codable {
+            case toDo, inProgress, done
+        }
+
+        var key: String
+        var summary: String
+        /// The project's own name for it: "Em desenvolvimento", "Code review".
+        var status: String
+        var category: Category
+        /// "Bug", "Story", "Tarefa"…: as the site names it.
+        var type: String
+        var url: String
+
+        var id: String { key }
+    }
+
+    struct Sprint: Codable, Equatable {
+        var name: String
+        var endDate: Date?
+
+        /// Whole days until the end, counted by calendar day; negative once
+        /// it is over. Nil without an end date.
+        func daysLeft(from date: Date, calendar: Calendar = .current) -> Int? {
+            guard let endDate else { return nil }
+            return calendar.dateComponents(
+                [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: endDate)
+            ).day
+        }
+    }
+
+    /// False when no Jira account is connected in GitHalls.
+    var isConnected: Bool
+    /// Nil when none of the user's issues is in an active sprint.
+    var sprint: Sprint?
+    /// What is left to do, in progress first, then in the board's rank order.
+    var issues: [Issue]
+    /// How many are done and how many there are in all, done included.
+    var doneCount: Int
+    var totalCount: Int
+    /// The site's "Your work" page.
+    var homeURL: String?
+    var updatedAt: Date
+
+    static let disconnected = JiraWidgetSnapshot(
+        isConnected: false, sprint: nil, issues: [], doneCount: 0, totalCount: 0, homeURL: nil, updatedAt: .distantPast
+    )
+
+    var inProgressCount: Int { issues.count { $0.category == .inProgress } }
+    var toDoCount: Int { issues.count { $0.category == .toDo } }
+
+    var content: JiraWidgetSnapshot {
+        var copy = self
+        copy.updatedAt = .distantPast
+        return copy
+    }
+}
+
 /// Reads and writes the snapshots in the App Group container. The group comes
 /// from the `GitHallsAppGroup` Info.plist key, which carries the team prefix
 /// the build was signed with.
@@ -135,6 +198,7 @@ nonisolated enum WidgetSnapshotStore {
     static let clockifyFile = "clockify.json"
     static let repositoriesFile = "repositories.json"
     static let pullRequestsFile = "pull-requests.json"
+    static let jiraFile = "jira.json"
 
     static var groupID: String? {
         Bundle.main.object(forInfoDictionaryKey: "GitHallsAppGroup") as? String

@@ -34,7 +34,7 @@ struct GitHallsApp: App {
         _jiraViewModel = State(initialValue: jira)
         _clockifyViewModel = State(initialValue: clockify)
         _issueLink = State(initialValue: IssueLinkCoordinator(jira: jira, repository: repository, clockify: clockify))
-        let widgets = WidgetPublisher(repository: repository, clockify: clockify)
+        let widgets = WidgetPublisher(repository: repository, clockify: clockify, jira: jira)
         widgets.start()
         _widgetPublisher = State(initialValue: widgets)
     }

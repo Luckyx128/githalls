@@ -12,6 +12,7 @@ struct GitHallsWidgetBundle: WidgetBundle {
         ClockifyWidget()
         RepositoriesWidget()
         PullRequestsWidget()
+        JiraWidget()
     }
 }
 
