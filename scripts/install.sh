@@ -20,9 +20,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 dest="/Applications/GitHalls.app"
 built="build/Build/Products/Release/GitHalls.app"
 
-echo "Building GitHalls (Release)..."
+# A new build number each install: macOS reads a widget extension's list of
+# widgets again only when its version changes, so a widget added since the
+# last install would otherwise never show up in Edit Widgets.
+build_number="$(git rev-list --count HEAD 2>/dev/null || echo 1).$(date +%s)"
+
+echo "Building GitHalls (Release, build $build_number)..."
 xcodebuild -scheme GitHalls -configuration Release -destination 'platform=macOS' \
-    -derivedDataPath build -quiet build
+    -derivedDataPath build -quiet build CURRENT_PROJECT_VERSION="$build_number"
 
 [[ -d "$built" ]] || { echo "Build output not found: $built" >&2; exit 1; }
 
