@@ -234,6 +234,7 @@ struct JiraIssueRow: View {
                         .monospaced()
                     Text("·")
                     Text(issue.status)
+                        .fontWeight(issue.category == .inProgress ? .semibold : .regular)
                         .foregroundStyle(issue.category == .inProgress ? AnyShapeStyle(.blue) : AnyShapeStyle(.secondary))
                 }
                 .font(.caption)
@@ -243,6 +244,14 @@ struct JiraIssueRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 3)
+        .padding(.horizontal, 5)
+        .background {
+            // What you are on now stands out from what is left.
+            if issue.category == .inProgress {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(.blue.opacity(0.14))
+            }
+        }
         .contentShape(Rectangle())
     }
 }
