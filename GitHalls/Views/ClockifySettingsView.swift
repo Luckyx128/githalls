@@ -33,6 +33,8 @@ struct ClockifySettingsView: View {
                 }
             }
 
+            ClockifyPendingSection(clockify: clockify)
+
             HStack {
                 Button {
                     Task { await testAndSave() }
@@ -64,7 +66,10 @@ struct ClockifySettingsView: View {
         .padding(20)
         .frame(width: SettingsLayout.width)
         .frame(minHeight: SettingsLayout.minHeight)
-        .task { await clockify.load() }
+        .task {
+            await clockify.load()
+            clockify.refreshPending()
+        }
     }
 
     private func testAndSave() async {
@@ -80,8 +85,10 @@ struct ClockifySettingsView: View {
         defer { isTesting = false }
 
         do {
-            let user = try await ClockifyClient(apiKey: effectiveKey).user()
+            let user = try await ClockifyClient(apiKey: effectiveKey, budget: .shared).user()
             try ClockifyCredentialsStore.save(apiKey: effectiveKey)
+            // A fresh look: projects or tags may have changed in Clockify.
+            clockify.forgetCatalog()
             clockify.reset()
             await clockify.load()
             statusMessage = "Connected as \(user.name)."
@@ -91,5 +98,65 @@ struct ClockifySettingsView: View {
             statusMessage = error.localizedDescription
             statusIsError = true
         }
+    }
+}
+
+/// The hour's requests, and the writes that wait for them. Clockify's free
+/// plan takes 30 requests an hour; what did not fit goes later, from here.
+struct ClockifyPendingSection: View {
+    @Bindable var clockify: ClockifyViewModel
+
+    var body: some View {
+        Section {
+            if let left = clockify.requestsLeft {
+                LabeledContent("Requests left this hour", value: "\(left) of \(ClockifyBudget.hourlyLimit)")
+            }
+
+            if clockify.pending.isEmpty {
+                Text("Nothing is waiting to be sent.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(clockify.pending) { write in row(write) }
+
+                Button("Send Now") { Task { await clockify.sendPending() } }
+                    .disabled(!clockify.pending.contains { !$0.rejected })
+            }
+        } header: {
+            Text("Waiting for Clockify")
+        } footer: {
+            Text("Time Clockify could not take yet is kept here and sent on its own when the hourly limit allows.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func row(_ write: ClockifyPendingWrite) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: write.rejected ? "exclamationmark.triangle.fill" : "clock")
+                .foregroundStyle(write.rejected ? .red : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(write.summary).lineLimit(2)
+                Text(detail(write))
+                    .font(.caption)
+                    .foregroundStyle(write.rejected ? .red : .secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            if write.rejected {
+                Button("Retry") { Task { await clockify.retryPending(write) } }
+            }
+            Button("Discard", role: .destructive) { clockify.discardPending(write) }
+                .help("Let this entry go; its time is not logged")
+        }
+    }
+
+    private func detail(_ write: ClockifyPendingWrite) -> String {
+        let day: String
+        switch write.action {
+        case .add(let entry): day = entry.start.formatted(date: .abbreviated, time: .shortened)
+        case .stop(let end): day = end.formatted(date: .abbreviated, time: .shortened)
+        }
+        guard let error = write.lastError else { return day }
+        return write.rejected ? "\(day) · Clockify refused it: \(error)" : "\(day) · \(error)"
     }
 }

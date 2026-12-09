@@ -16,6 +16,10 @@ struct MenuBarPanelView: View {
                 MenuBarTimerSection(clockify: clockify)
                 Divider()
             }
+            if !clockify.pending.isEmpty {
+                pendingClockify
+                Divider()
+            }
             header
             Divider()
             if viewModel.repositoryURL != nil {
@@ -35,6 +39,24 @@ struct MenuBarPanelView: View {
         .task {
             await clockify.refreshRunning()
         }
+    }
+
+    /// Time kept for Clockify's hourly limit; Settings lists it.
+    private var pendingClockify: some View {
+        let refused = clockify.pending.filter(\.rejected).count
+        let waiting = clockify.pending.count - refused
+        return HStack(spacing: 6) {
+            Image(systemName: refused > 0 ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
+                .foregroundStyle(refused > 0 ? .red : .orange)
+            Text([waiting > 0 ? "\(waiting) waiting for Clockify" : nil,
+                  refused > 0 ? "\(refused) refused" : nil].compactMap { $0 }.joined(separator: " · "))
+                .font(.callout)
+            Spacer()
+            SettingsLink { Text("Show") }
+                .font(.callout)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private var header: some View {

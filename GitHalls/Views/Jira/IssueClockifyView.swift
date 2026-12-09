@@ -107,7 +107,7 @@ struct IssueClockifyView: View {
                     Task {
                         let elapsed = Date.now.timeIntervalSince(running.start)
                         if await clockify.stopTimer() {
-                            result = "Stopped at \(ClockifyViewModel.clock(elapsed)) and saved to Clockify."
+                            result = clockify.outcome("Stopped at \(ClockifyViewModel.clock(elapsed)) and saved to Clockify.")
                         }
                     }
                 }
@@ -207,7 +207,7 @@ struct IssueClockifyView: View {
                 Task {
                     if await clockify.startTimer(entry(end: nil)) {
                         remember()
-                        result = "Timer started."
+                        result = clockify.outcome("Timer started.")
                     }
                 }
             } label: {
@@ -249,7 +249,7 @@ struct IssueClockifyView: View {
                     new.start = interval.start
                     if await clockify.addTime(new) {
                         remember()
-                        result = "Logged \(ClockifyViewModel.clock(interval.end.timeIntervalSince(interval.start))) to Clockify."
+                        result = clockify.outcome("Logged \(ClockifyViewModel.clock(interval.end.timeIntervalSince(interval.start))) to Clockify.")
                     }
                 }
             }

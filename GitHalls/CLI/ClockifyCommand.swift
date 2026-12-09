@@ -17,9 +17,14 @@ struct ClockifyCommand {
       import <file.json> [--send]     log a timesheet; without --send only shows it
       start <KEY> [description]       time an issue; no-op when it is already timed
       stop                            stop the running timer
+      pending                         writes waiting for the hourly limit, and requests left
+      flush                           send the waiting writes, as far as the limit allows
 
     import and start take --project <name or id> and --tag <name or id> (repeatable).
     Without them, the ones last used for the Jira project are kept, if any.
+
+    Clockify's free plan allows 30 requests an hour. What does not fit is kept
+    and sent later, by the app or by `flush`; nothing is lost or sent twice.
     """
 
     private struct Options {
@@ -36,9 +41,12 @@ struct ClockifyCommand {
 
     private struct Session {
         let client: ClockifyClient
+        let catalog: ClockifyCatalogCache
         let user: ClockifyUser
         let workspace: ClockifyWorkspace
     }
+
+    private static var outbox: ClockifyOutbox { .shared }
 
     /// The process exit code: 0 done, 1 failed or left entries out, 2 misused.
     static func run(_ arguments: [String]) async -> Int32 {
@@ -56,6 +64,8 @@ struct ClockifyCommand {
             case "import": return try await importTimesheet(options)
             case "start": return try await start(options)
             case "stop": return try await stop()
+            case "pending": return pending()
+            case "flush": return try await flush()
             default:
                 fail("Unknown command: \(command)\n\n\(usage)")
                 return 2
@@ -120,10 +130,12 @@ struct ClockifyCommand {
         let session = try await connect()
         describe(session)
         // A day earlier too: an entry that runs past midnight starts there.
+        // Entries still waiting to be sent count as logged: a second run must
+        // not queue them twice.
         let existing = try await session.client.entries(
             workspaceID: session.workspace.id, userID: session.user.id,
             from: from.addingTimeInterval(-86_400), to: to
-        )
+        ) + outbox.pendingEntries(workspaceID: session.workspace.id)
 
         // Every name is resolved before anything is sent.
         let plan = try await plan(entries, options, session)
@@ -150,19 +162,23 @@ struct ClockifyCommand {
             print("Nothing was sent. Run again with --send to log these.")
             return left == 0 ? 0 : 1
         }
+        var queued = 0
         for (index, (entry, draft)) in pending.enumerated() {
             do {
-                _ = try await session.client.addEntry(workspaceID: session.workspace.id, draft)
+                let result = try await outbox.submit([.add(draft)], workspaceID: session.workspace.id,
+                                                     userID: session.user.id, client: session.client)
+                queued += result.queued.count
             } catch {
                 throw Failure("""
                 Stopped at: \(line(entry))
                 \(error.localizedDescription)
-                \(index) of \(pending.count) were sent; running it again skips those.
+                \(index) of \(pending.count) were sent or queued; running it again skips those.
                 """)
             }
         }
         remember(options, plan.map(\.1), entries, session)
-        print("Sent \(pending.count).")
+        print("Sent \(pending.count - queued).")
+        if queued > 0 { print(queuedNote(queued)) }
         return left == 0 ? 0 : 1
     }
 
@@ -183,12 +199,14 @@ struct ClockifyCommand {
         guard var draft = try await plan([entry], options, session).first?.1 else { return 1 }
         draft.end = nil
 
-        if running != nil {
-            _ = try await session.client.stopTimer(workspaceID: session.workspace.id, userID: session.user.id)
-        }
-        _ = try await session.client.addEntry(workspaceID: session.workspace.id, draft)
+        var actions: [ClockifyPendingWrite.Action] = []
+        if let running, !finishQueued(running) { actions.append(.stop(end: draft.start)) }
+        actions.append(.add(draft))
+        let result = try await outbox.submit(actions, workspaceID: session.workspace.id,
+                                             userID: session.user.id, client: session.client)
         remember(options, [draft], [entry], session)
         print("Timing \(draft.description)")
+        if !result.queued.isEmpty { print(queuedNote(result.queued.count)) }
         return 0
     }
 
@@ -198,27 +216,73 @@ struct ClockifyCommand {
             print("No timer is running.")
             return 0
         }
-        _ = try await session.client.stopTimer(workspaceID: session.workspace.id, userID: session.user.id)
+        if !finishQueued(running) {
+            let result = try await outbox.submit([.stop(end: .now)], workspaceID: session.workspace.id,
+                                                 userID: session.user.id, client: session.client)
+            if !result.queued.isEmpty { print(queuedNote(result.queued.count)) }
+        }
         print("Stopped \(running.description)")
         return 0
+    }
+
+    private static func pending() -> Int32 {
+        let budget = ClockifyBudget.shared
+        var status = "Requests left this hour: \(budget.remaining) of \(ClockifyBudget.hourlyLimit)"
+        if let next = budget.nextFree { status += "; the next frees up at \(time(next))" }
+        print(status)
+
+        let writes = outbox.all
+        for write in writes {
+            let mark = write.rejected ? "REFUSED " : "waiting "
+            let error = write.lastError.map { "  (\($0))" } ?? ""
+            print("\(mark) \(write.summary)\(error)")
+        }
+        print(writes.isEmpty ? "Nothing is waiting." : "\(writes.count) waiting; the app sends them, or run flush.")
+        return 0
+    }
+
+    private static func flush() async throws -> Int32 {
+        guard let key = ClockifyCredentialsStore.apiKey else { throw ClockifyError.notConnected }
+        let report = await outbox.flush(client: ClockifyClient(apiKey: key, budget: .shared))
+        print("Sent \(report.sent).")
+        if report.rejected > 0 { print("\(report.rejected) refused by Clockify; see pending.") }
+        if let reason = report.stoppedBy { print("Stopped: \(reason)") }
+        let left = outbox.waiting.count
+        if left > 0 { print("\(left) still waiting.") }
+        return left == 0 && report.rejected == 0 ? 0 : 1
     }
 
     // MARK: - Pieces
 
     private static func connect() async throws -> Session {
         guard let key = ClockifyCredentialsStore.apiKey else { throw ClockifyError.notConnected }
-        let client = ClockifyClient(apiKey: key)
-        let user = try await client.user()
-        let spaces = try await client.workspaces()
+        let client = ClockifyClient(apiKey: key, budget: .shared)
+        let catalog = ClockifyCatalogCache.forKey(key)
+        let user = try await client.cachedUser(catalog)
+        let spaces = try await client.cachedWorkspaces(catalog)
         let wanted = [ClockifyPreferences.workspaceID, user.activeWorkspaceID].compactMap { $0 }
         guard let workspace = wanted.lazy.compactMap({ id in spaces.first { $0.id == id } }).first ?? spaces.first else {
             throw Failure("This account has no workspace.")
         }
-        return Session(client: client, user: user, workspace: workspace)
+        return Session(client: client, catalog: catalog, user: user, workspace: workspace)
     }
 
+    /// While timer writes wait, Clockify's answer is out of date: the queue says
+    /// what will be running once they go.
     private static func running(_ session: Session) async throws -> ClockifyTimeEntry? {
-        try await session.client.runningEntry(workspaceID: session.workspace.id, userID: session.user.id)
+        if let local = ClockifyViewModel.runningFromQueue(outbox.waiting, current: nil) { return local }
+        return try await session.client.runningEntry(workspaceID: session.workspace.id, userID: session.user.id)
+    }
+
+    /// A timer whose start still waits is ended in the queue instead.
+    private static func finishQueued(_ timer: ClockifyTimeEntry) -> Bool {
+        let prefix = ClockifyViewModel.queuedTimerPrefix
+        guard timer.id.hasPrefix(prefix), let id = UUID(uuidString: String(timer.id.dropFirst(prefix.count))) else { return false }
+        return outbox.finishQueuedTimer(id: id, end: .now)
+    }
+
+    private static func queuedNote(_ count: Int) -> String {
+        "\(count) kept for later: Clockify's hourly limit is used up. The app sends them, or run `githalls clockify flush`."
     }
 
     /// Entries with project, tags and task filled in. All three are optional:
@@ -227,8 +291,8 @@ struct ClockifyCommand {
         _ entries: [TimesheetEntry], _ options: Options, _ session: Session
     ) async throws -> [(TimesheetEntry, ClockifyNewEntry)] {
         let workspaceID = session.workspace.id
-        let projects = try await session.client.projects(workspaceID: workspaceID)
-        let tags = try await session.client.tags(workspaceID: workspaceID)
+        let projects = try await session.client.cachedProjects(workspaceID: workspaceID, session.catalog)
+        let tags = try await session.client.cachedTags(workspaceID: workspaceID, session.catalog)
         let project = try options.project.map { name in
             try pick(name, from: projects, kind: "project", id: \.id, name: \.name)
         }
@@ -254,7 +318,8 @@ struct ClockifyCommand {
                 }
                 if let projectID = draft.projectID {
                     if taskByIssue[issue] == nil {
-                        let found = try await session.client.tasks(workspaceID: workspaceID, projectID: projectID, name: issue)
+                        let found = try await session.client.cachedTasks(workspaceID: workspaceID, projectID: projectID,
+                                                                         name: issue, session.catalog)
                         taskByIssue[issue] = .some(ClockifyViewModel.task(for: issue, in: found)?.id)
                     }
                     draft.taskID = taskByIssue[issue] ?? nil

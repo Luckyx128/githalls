@@ -183,7 +183,7 @@ final class WidgetPublisher {
             }
         }
         await clockify.load()
-        await clockify.refreshRunning()
+        await clockify.refreshRunning(force: true)
         if clockify.running != nil {
             _ = await clockify.stopTimer()
         }

@@ -17,6 +17,20 @@ struct ClockifyClient {
 
     var baseURL = URL(string: "https://api.clockify.me/api/v1")!
 
+    /// Counts every request against the hour. Nil only in tests: a real client
+    /// always shares `ClockifyBudget.shared`.
+    var budget: ClockifyBudget?
+
+    /// What the requests of this client weigh when the hour runs short.
+    var priority: ClockifyRequestPriority = .interactive
+
+    /// The same client at another priority.
+    func with(_ priority: ClockifyRequestPriority) -> ClockifyClient {
+        var copy = self
+        copy.priority = priority
+        return copy
+    }
+
     /// Clockify's default page is 50; workspaces with years of projects need more.
     static let listPageSize = 500
 
@@ -179,6 +193,8 @@ struct ClockifyClient {
 
     /// The decoded JSON body; an empty body reads as an empty object.
     func send(_ request: URLRequest) async throws -> Any {
+        try budget?.take(priority)
+
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ClockifyError.malformedResponse }
 
@@ -188,6 +204,10 @@ struct ClockifyClient {
             return try JSONSerialization.jsonObject(with: data)
         case 401, 403:
             throw ClockifyError.unauthorized
+        case 429:
+            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+            budget?.block(retryAfter: retryAfter)
+            throw ClockifyError.rateLimited(until: Date.now.addingTimeInterval(retryAfter ?? ClockifyBudget.defaultBlock))
         default:
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             throw ClockifyError.http(status: http.statusCode, message: object?["message"] as? String)
