@@ -35,7 +35,8 @@ struct JiraClient {
 
     /// Only what a card renders; asking for everything costs Jira time it
     /// doesn't need to spend.
-    private static let cardFields = ["summary", "status", "issuetype", "priority", "updated", "assignee"]
+    /// `parent` so the card can show its epic.
+    private static let cardFields = ["summary", "status", "issuetype", "priority", "updated", "assignee", "parent"]
 
     /// What the issue window shows on top of the card.
     private static let detailFields = [
@@ -243,6 +244,7 @@ struct JiraClient {
 
         let status = fields["status"] as? [String: Any]
         let category = status?["statusCategory"] as? [String: Any]
+        let parent = fields["parent"] as? [String: Any]
 
         return JiraIssue(
             key: key,
@@ -266,8 +268,9 @@ struct JiraClient {
             dueDate: fields["duedate"] as? String,
             components: (fields["components"] as? [[String: Any]])?.compactMap { $0["name"] as? String },
             storyPoints: storyPointsField.flatMap { fields[$0] as? Double },
-            parentKey: (fields["parent"] as? [String: Any])?["key"] as? String,
-            parentSummary: ((fields["parent"] as? [String: Any])?["fields"] as? [String: Any])?["summary"] as? String,
+            parentKey: parent?["key"] as? String,
+            parentSummary: (parent?["fields"] as? [String: Any])?["summary"] as? String,
+            parentIsEpic: parent.map { JiraEpic.isEpic(issueType: ($0["fields"] as? [String: Any])?["issuetype"] as? [String: Any]) },
             subtasks: (fields["subtasks"] as? [[String: Any]])?.compactMap { JiraIssueRef(json: $0) },
             links: (fields["issuelinks"] as? [[String: Any]])?.compactMap { JiraIssueLink(json: $0) }
         )

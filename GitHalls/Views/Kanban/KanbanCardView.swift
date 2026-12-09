@@ -69,6 +69,10 @@ struct KanbanCardView: View {
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+            if let epic = issue.epic {
+                EpicChip(epic: epic)
+            }
+
             HStack(spacing: 6) {
                 Text(metaLine)
                     .foregroundStyle(.secondary)
@@ -108,7 +112,9 @@ struct KanbanCardView: View {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
 
-            await viewModel.prefetchTransitions(for: issue)
+            async let moves: Void = viewModel.prefetchTransitions(for: issue)
+            async let epics: Void = viewModel.prefetchEpics(for: issue)
+            _ = await (moves, epics)
         }
     }
 
@@ -130,6 +136,8 @@ struct KanbanCardView: View {
             Button("Loading moves…") {}.disabled(true)
         }
 
+        epicItems
+
         branchLinkItems
 
         if let mine = viewModel.myAccountID, issue.assigneeAccountID == mine {
@@ -137,6 +145,23 @@ struct KanbanCardView: View {
         } else {
             Button("Assign to me") {
                 Task { await viewModel.assignToMe(issue) }
+            }
+        }
+    }
+
+    /// The epic submenu, read from what the hover fetched.
+    @ViewBuilder
+    private var epicItems: some View {
+        if viewModel.canHaveEpic(issue) {
+            Divider()
+            if let loaded = viewModel.cachedEpics(for: issue) {
+                Menu("Epic") {
+                    EpicMenuItems(issue: issue, epics: loaded.epics) { epic in
+                        Task { await viewModel.setEpic(issue, epic) }
+                    }
+                }
+            } else {
+                Button("Loading epics…") {}.disabled(true)
             }
         }
     }

@@ -80,6 +80,11 @@ final class JiraViewModel {
     var worklogsByIssue: [String: [JiraWorklog]] = [:]
     var attachmentsByIssue: [String: [JiraAttachment]] = [:]
 
+    /// Open epics and issue types by project key, for the epic menus. Kept for
+    /// the session: epics come and go slowly, and a refresh clears them.
+    var epicsByProject: [String: JiraProjectEpics] = [:]
+    var epicsTasks: [String: Task<JiraProjectEpics, Error>] = [:]
+
     var actionMessage: String?
     var actionFailed = false
 
@@ -177,6 +182,9 @@ final class JiraViewModel {
         let token = UUID()
         searchToken = token
         isLoading = true
+        // An epic created or closed in Jira shows up on the next menu.
+        epicsByProject = [:]
+        epicsTasks = [:]
 
         do {
             let issues = try await client
@@ -208,6 +216,8 @@ final class JiraViewModel {
         transitionsCache = [:]
         myselfTask = nil
         myAccountID = nil
+        epicsByProject = [:]
+        epicsTasks = [:]
 
         guard !isConfigured else { return }
 

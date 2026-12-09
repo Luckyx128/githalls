@@ -55,6 +55,10 @@ struct JiraIssue: Identifiable, Equatable, Hashable, Codable {
     var storyPoints: Double?
     var parentKey: String?
     var parentSummary: String?
+
+    /// The parent is an epic, not the story a subtask hangs from. Nil when the
+    /// answer did not say (no parent, or an older window restored).
+    var parentIsEpic: Bool?
     var subtasks: [JiraIssueRef]?
     var links: [JiraIssueLink]?
 
@@ -62,12 +66,19 @@ struct JiraIssue: Identifiable, Equatable, Hashable, Codable {
 
     var isDone: Bool { statusCategory == "done" }
 
-    /// Case-insensitive match on the two things a person remembers: the key and
-    /// the title.
+    /// The epic this issue belongs to, when its parent is one.
+    var epic: JiraIssueRef? {
+        guard parentIsEpic == true, let parentKey else { return nil }
+        return JiraIssueRef(key: parentKey, summary: parentSummary ?? parentKey, type: "Epic")
+    }
+
+    /// Case-insensitive match on what a person remembers: the key, the title,
+    /// and the epic's title, so typing an epic narrows the board to it.
     func matches(_ filter: String) -> Bool {
         let text = filter.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return true }
 
         return key.localizedCaseInsensitiveContains(text) || summary.localizedCaseInsensitiveContains(text)
+            || (epic?.summary.localizedCaseInsensitiveContains(text) ?? false)
     }
 }

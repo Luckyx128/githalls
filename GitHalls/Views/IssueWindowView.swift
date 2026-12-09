@@ -138,6 +138,7 @@ struct IssueWindowView: View {
 
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                 metaRow("Type", detail.type)
+                epicRow
                 priorityRow
                 assigneeRow
                 metaRow("Reporter", detail.reporterName ?? "—")
@@ -233,6 +234,24 @@ struct IssueWindowView: View {
                     .disabled(isBusy)
                 }
             }
+        }
+    }
+
+    /// Hidden on subtasks and epics, which cannot join one.
+    @ViewBuilder
+    private var epicRow: some View {
+        if detail.epic != nil || jiraViewModel.canHaveEpic(detail) {
+            GridRow {
+                Text("Epic")
+                    .foregroundStyle(.secondary)
+
+                EpicPickerButton(issue: detail, viewModel: jiraViewModel) { epic in
+                    detail.parentKey = epic?.key
+                    detail.parentSummary = epic?.summary
+                    detail.parentIsEpic = epic == nil ? nil : true
+                }
+            }
+            .task { await jiraViewModel.prefetchEpics(for: detail) }
         }
     }
 
