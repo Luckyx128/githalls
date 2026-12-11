@@ -1,0 +1,40 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.35294,0.52549,1.00000,1.00000",
+      "srgb:0.41569,0.23137,0.84706,1.00000"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "4 Commits.svg",
+          "name" : "4 Commits",
+          "fill-specializations" : [ { "appearance" : "dark", "value" : "none" } ]
+        }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "3 Graph.svg",
+          "name" : "3 Graph",
+          "fill-specializations" : [ { "appearance" : "dark", "value" : "none" } ]
+        }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.3 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    },
+    {
+      "layers" : [ { "image-name" : "2 Hall.svg", "name" : "2 Hall" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [ "macOS" ]
+  }
+}
