@@ -18,10 +18,16 @@ struct ClockifySettingsView: View {
         Form {
             Section {
                 Toggle("Log time in Clockify instead of Jira", isOn: $tracker.usesClockify)
+                Toggle("Also log Jira time in Clockify", isOn: $tracker.alsoClockify)
+                    .disabled(tracker.usesClockify)
             } header: {
                 Text("Time Tracking")
             } footer: {
-                Text("Off, the timer logs time on the Jira issue, in its Time tracking. On, it goes to Clockify as before.")
+                Text(tracker.usesClockify
+                     ? "The timer runs in Clockify, as before, and Jira gets nothing."
+                     : tracker.alsoClockify
+                        ? "Stopping the timer logs the time on the Jira issue, in its Time tracking, and adds the same stretch to Clockify, named after the issue."
+                        : "Stopping the timer logs the time on the Jira issue, in its Time tracking. Clockify gets nothing.")
                     .foregroundStyle(.secondary)
             }
 

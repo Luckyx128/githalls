@@ -34,7 +34,7 @@ struct RunningTimerPill: View {
                 .buttonStyle(.borderless)
                 .pointerStyle(.link)
                 .disabled(tracker.isWriting)
-                .help("Stop the timer and log the time in \(tracker.serviceName)")
+                .help("Stop the timer and log the time in \(tracker.destinationName)")
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -69,7 +69,7 @@ struct MenuBarTimerSection: View {
                     Task { await tracker.stop() }
                 }
                 .disabled(tracker.isWriting)
-                .help("Stop the timer and log the time in \(tracker.serviceName)")
+                .help("Stop the timer and log the time in \(tracker.destinationName)")
             }
             .padding(12)
             .background(.red.opacity(0.08))

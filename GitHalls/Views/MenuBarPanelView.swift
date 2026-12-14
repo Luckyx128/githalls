@@ -16,8 +16,8 @@ struct MenuBarPanelView: View {
                 MenuBarTimerSection(tracker: tracker)
                 Divider()
             }
-            let backlog = tracker.backlog
-            if backlog.waiting + backlog.refused > 0 {
+            let backlog = tracker.backlogLines
+            if !backlog.isEmpty {
                 pendingTime(backlog)
                 Divider()
             }
@@ -44,13 +44,11 @@ struct MenuBarPanelView: View {
 
     /// Time not logged yet: kept for Clockify's hourly limit, or refused.
     /// Settings lists it.
-    private func pendingTime(_ backlog: (waiting: Int, refused: Int)) -> some View {
+    private func pendingTime(_ backlog: [String]) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: backlog.refused > 0 ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
-                .foregroundStyle(backlog.refused > 0 ? .red : .orange)
-            Text([backlog.waiting > 0 ? "\(backlog.waiting) waiting for \(tracker.serviceName)" : nil,
-                  backlog.refused > 0 ? "\(backlog.refused) not logged in \(tracker.serviceName)" : nil]
-                .compactMap { $0 }.joined(separator: " · "))
+            Image(systemName: tracker.backlogHasRefusals ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
+                .foregroundStyle(tracker.backlogHasRefusals ? .red : .orange)
+            Text(backlog.joined(separator: " · "))
                 .font(.callout)
             Spacer()
             SettingsLink { Text("Show") }

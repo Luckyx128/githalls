@@ -285,8 +285,8 @@ struct IssueLinkBanner: View {
         switch offer {
         case .startTimer(let issues):
             issues.count == 1
-                ? "You switched to \(issues[0].key). Start its timer? The time goes to \(link.tracker.serviceName)."
-                : "This branch carries \(issues.map(\.key).formatted()). Start a timer? The time goes to \(link.tracker.serviceName)."
+                ? "You switched to \(issues[0].key). Start its timer? The time goes to \(link.tracker.destinationName)."
+                : "This branch carries \(issues.map(\.key).formatted()). Start a timer? The time goes to \(link.tracker.destinationName)."
         case .move(let issue, let transition, let trigger):
             "Pull request #\(trigger.number) into \(trigger.base) \(trigger.event.past). "
                 + "Move \(issue.key) from \(issue.status) to \(transition.toStatus)?"

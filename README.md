@@ -58,8 +58,8 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   the issue key and summary, and editable before you commit to it.
 - **Time tracking** — a timer per issue (issue window, the bar under the
   toolbar, the menu bar and the widget); Stop logs the time on the Jira
-  issue as a worklog, to the nearest minute. Clockify is still there,
-  switched on in Settings › Clockify.
+  issue as a worklog, to the nearest minute. Settings › Clockify can add
+  the same stretch to Clockify too, or move the timer back to Clockify.
 - **Pull Requests section** — the PRs tab lists every open pull request
   waiting for your review and every one of yours, across repositories and
   `gh` accounts, with branches, review state, checks and line counts;

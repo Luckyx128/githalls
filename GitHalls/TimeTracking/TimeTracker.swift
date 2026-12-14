@@ -7,13 +7,20 @@ import Foundation
 import Observation
 
 /// Where time goes: Jira's Time tracking (worklogs) unless Clockify is chosen
-/// in Settings › Clockify.
+/// in Settings › Clockify, and a copy to Clockify when asked for.
 enum TimeTrackingPreferences {
     private static let useClockifyKey = "timeTrackingUsesClockify"
+    private static let alsoClockifyKey = "timeTrackingAlsoClockify"
 
     static var useClockify: Bool {
         get { UserDefaults.standard.bool(forKey: useClockifyKey) }
         set { UserDefaults.standard.set(newValue, forKey: useClockifyKey) }
+    }
+
+    /// Time logged in Jira goes to Clockify too, so both keep the record.
+    static var alsoClockify: Bool {
+        get { UserDefaults.standard.bool(forKey: alsoClockifyKey) }
+        set { UserDefaults.standard.set(newValue, forKey: alsoClockifyKey) }
     }
 }
 
@@ -39,16 +46,38 @@ final class TimeTracker {
         }
     }
 
-    private var watching = false
+    /// With Jira keeping the time, each stretch logged there is also added to
+    /// Clockify as a finished entry.
+    var alsoClockify: Bool {
+        didSet {
+            TimeTrackingPreferences.alsoClockify = alsoClockify
+            if watching { startWatching() }
+        }
+    }
 
-    init(clockify: ClockifyViewModel, jira: JiraTimer, usesClockify: Bool = TimeTrackingPreferences.useClockify) {
+    private var watching = false
+    private var clockifyOutboxTask: Task<Void, Never>?
+
+    init(clockify: ClockifyViewModel, jira: JiraTimer,
+         usesClockify: Bool = TimeTrackingPreferences.useClockify,
+         alsoClockify: Bool = TimeTrackingPreferences.alsoClockify) {
         self.clockify = clockify
         self.jira = jira
         self.usesClockify = usesClockify
+        self.alsoClockify = alsoClockify
+        jira.onLogged = { [weak self] running, seconds in
+            await self?.copyToClockify(running, seconds: seconds)
+        }
     }
 
     /// "Jira" or "Clockify", for labels and help.
     var serviceName: String { usesClockify ? "Clockify" : "Jira" }
+
+    /// Jira keeps the time and Clockify gets a copy.
+    var copiesToClockify: Bool { !usesClockify && alsoClockify }
+
+    /// "Jira and Clockify" when both get the time, for the issue offer.
+    var destinationName: String { copiesToClockify ? "Jira and Clockify" : serviceName }
 
     var isConfigured: Bool { usesClockify ? clockify.isConfigured : jira.isConfigured }
 
@@ -65,13 +94,26 @@ final class TimeTracker {
 
     var menuBarNow: Date { usesClockify ? clockify.menuBarNow : jira.menuBarNow }
 
-    /// Writes waiting and refused, for the menu bar's warning line.
-    var backlog: (waiting: Int, refused: Int) {
-        if usesClockify {
+    /// Writes waiting and refused, for the menu bar's warning line:
+    /// "2 waiting for Clockify · 1 not logged in Jira".
+    var backlogLines: [String] {
+        var lines: [String] = []
+        if usesClockify || copiesToClockify {
             let refused = clockify.pending.filter(\.rejected).count
-            return (clockify.pending.count - refused, refused)
+            let waiting = clockify.pending.count - refused
+            if waiting > 0 { lines.append("\(waiting) waiting for Clockify") }
+            if refused > 0 { lines.append("\(refused) not logged in Clockify") }
         }
-        return (0, jira.unsent.count)
+        if !usesClockify, !jira.unsent.isEmpty {
+            lines.append("\(jira.unsent.count) not logged in Jira")
+        }
+        return lines
+    }
+
+    /// Something was refused, not only kept for later.
+    var backlogHasRefusals: Bool {
+        ((usesClockify || copiesToClockify) && clockify.pending.contains(where: \.rejected))
+            || (!usesClockify && !jira.unsent.isEmpty)
     }
 
     func isTiming(_ key: String) -> Bool {
@@ -109,6 +151,53 @@ final class TimeTracker {
         watching = true
         if usesClockify { clockify.startWatchingRunning() }
         jira.startWatching()
+        watchClockifyOutbox()
+    }
+
+    /// The copies Clockify's hourly limit held back go out from here, once a
+    /// minute; nothing is asked of Clockify while none wait.
+    private func watchClockifyOutbox() {
+        guard copiesToClockify, !usesClockify else {
+            clockifyOutboxTask?.cancel()
+            clockifyOutboxTask = nil
+            return
+        }
+        guard clockifyOutboxTask == nil,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        clockifyOutboxTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.clockify.refreshPending()
+                if self.clockify.pending.contains(where: { !$0.rejected }) {
+                    if self.clockify.user == nil { await self.clockify.load() }
+                    await self.clockify.sendPending()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    /// Adds a stretch Jira got to Clockify too, named and filed the way the
+    /// Clockify timer would: "[KEY]: summary", in the project and task the
+    /// issue maps to. The hourly limit only delays it.
+    func copyToClockify(_ running: JiraTimer.Running, seconds: Int) async {
+        guard copiesToClockify, clockify.isConfigured else { return }
+        if clockify.user == nil { await clockify.load() }
+        let draft = await clockify.draft(key: running.issueKey, summary: running.summary)
+        let entry = Self.clockifyEntry(draft, for: running, seconds: seconds)
+        if !(await clockify.addTime(entry)) {
+            jira.errorMessage = "Clockify: \(clockify.errorMessage ?? "the time was not logged there.")"
+        }
+    }
+
+    /// The draft with the stretch's own start and end.
+    nonisolated static func clockifyEntry(_ draft: ClockifyNewEntry, for running: JiraTimer.Running,
+                                          seconds: Int) -> ClockifyNewEntry {
+        var entry = draft
+        if running.summary.isEmpty { entry.description = "[\(running.issueKey)]" }
+        entry.start = running.start
+        entry.end = running.start.addingTimeInterval(TimeInterval(seconds))
+        return entry
     }
 
     func loggedToday(now: Date = .now) async -> TimeInterval? {

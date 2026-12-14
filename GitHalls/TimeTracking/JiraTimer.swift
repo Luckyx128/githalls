@@ -38,6 +38,10 @@ final class JiraTimer {
     /// Moves every 30 seconds while the timer runs, for the menu bar's clock.
     private(set) var menuBarNow = Date.now
 
+    /// Told about each stretch Stop logs (a minute or more), whether Jira took
+    /// it or kept it to send again: the time also goes to Clockify from here.
+    var onLogged: ((Running, _ seconds: Int) async -> Void)?
+
     var makeClient: () -> JiraClient? = { JiraCredentialsStore.current.map { JiraClient(credentials: $0) } }
     var defaults: UserDefaults
     var now: () -> Date = { .now }
@@ -82,7 +86,9 @@ final class JiraTimer {
         self.running = nil
         let seconds = Self.loggedSeconds(from: running.start, to: now())
         guard seconds >= Self.minimumSeconds else { return true }
-        return await send(Unsent(issueKey: running.issueKey, start: running.start, seconds: seconds))
+        let sent = await send(Unsent(issueKey: running.issueKey, start: running.start, seconds: seconds))
+        await onLogged?(running, seconds)
+        return sent
     }
 
     /// Tries again what Jira did not take.

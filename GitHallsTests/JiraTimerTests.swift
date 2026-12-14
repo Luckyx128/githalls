@@ -118,4 +118,71 @@ struct JiraTimerTests {
         #expect(JiraTimer.loggedSeconds(from: start, to: start.addingTimeInterval(90)) == 120)
         #expect(JiraTimer.loggedSeconds(from: start, to: start.addingTimeInterval(29)) == 0)
     }
+
+    @Test func eachLoggedStretchIsReportedForClockify() async {
+        let refuse = Clock()
+        refuse.now = .distantFuture
+        let mock = MockJira { _ in
+            refuse.now == .distantFuture
+                ? MockReply(json: #"{"id":"1","timeSpentSeconds":600}"#)
+                : MockReply(status: 500, json: #"{"errorMessages":["Down"]}"#)
+        }
+        let clock = Clock()
+        let timer = makeTimer(mock, clock: clock)
+        var reported: [(String, Int)] = []
+        timer.onLogged = { running, seconds in reported.append((running.issueKey, seconds)) }
+
+        await timer.start(key: "SWEB-1", summary: "")
+        clock.now = clock.now.addingTimeInterval(25)
+        await timer.stop()
+        #expect(reported.isEmpty, "under a minute nothing is logged anywhere")
+
+        await timer.start(key: "SWEB-1", summary: "")
+        clock.now = clock.now.addingTimeInterval(600)
+        await timer.start(key: "SWEB-2", summary: "")
+        refuse.now = .now
+        clock.now = clock.now.addingTimeInterval(1200)
+        #expect(await timer.stop() == false)
+        #expect(reported.map(\.0) == ["SWEB-1", "SWEB-2"], "a stretch Jira refused still goes to Clockify")
+        #expect(reported.map(\.1) == [600, 1200])
+
+        refuse.now = .distantFuture
+        await timer.sendUnsent()
+        #expect(reported.count == 2, "sending again to Jira does not copy twice")
+    }
+
+    @Test func theClockifyCopyKeepsTheStretch() {
+        let start = Date(timeIntervalSince1970: 1_799_000_000)
+        let draft = ClockifyNewEntry(description: "[SWEB-1]: Kanban", projectID: "p1", taskID: "t1",
+                                     tagIDs: ["g"], start: .now)
+        let entry = TimeTracker.clockifyEntry(draft, for: JiraTimer.Running(issueKey: "SWEB-1", summary: "Kanban",
+                                                                              start: start), seconds: 1800)
+        #expect(entry == ClockifyNewEntry(description: "[SWEB-1]: Kanban", projectID: "p1", taskID: "t1",
+                                          tagIDs: ["g"], start: start, end: start.addingTimeInterval(1800)))
+
+        let bare = TimeTracker.clockifyEntry(ClockifyNewEntry(description: "[SWEB-1]: ", start: .now),
+                                             for: JiraTimer.Running(issueKey: "SWEB-1", summary: "", start: start),
+                                             seconds: 60)
+        #expect(bare.description == "[SWEB-1]")
+    }
+
+    /// Trackers are made with their settings, not switched: switching saves to
+    /// the app's real defaults.
+    @Test func clockifyGetsACopyOnlyWhileJiraKeepsTheTime() {
+        func tracker(usesClockify: Bool, alsoClockify: Bool) -> TimeTracker {
+            let clockify = ClockifyViewModel()
+            clockify.makeClient = { nil }
+            return TimeTracker(clockify: clockify, jira: JiraTimer(defaults: freshDefaults()),
+                               usesClockify: usesClockify, alsoClockify: alsoClockify)
+        }
+        let both = tracker(usesClockify: false, alsoClockify: true)
+        #expect(both.copiesToClockify)
+        #expect(both.destinationName == "Jira and Clockify")
+        #expect(both.jira.onLogged != nil)
+
+        let clockifyOnly = tracker(usesClockify: true, alsoClockify: true)
+        #expect(!clockifyOnly.copiesToClockify)
+        #expect(clockifyOnly.destinationName == "Clockify")
+        #expect(tracker(usesClockify: false, alsoClockify: false).destinationName == "Jira")
+    }
 }
