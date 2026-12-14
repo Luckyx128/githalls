@@ -39,7 +39,14 @@ nonisolated enum TimesheetError: LocalizedError, Equatable {
     }
 }
 
-/// What to do with an entry, given what Clockify already has.
+/// Time already logged somewhere, for telling a new entry apart from a repeat.
+nonisolated struct TimesheetSpan: Equatable {
+    let start: Date
+    let end: Date?
+    let label: String
+}
+
+/// What to do with an entry, given what Clockify or Jira already has.
 nonisolated enum TimesheetVerdict: Equatable {
     case send
     /// The very same stretch is there: an earlier import, or logged by hand.
@@ -85,14 +92,24 @@ nonisolated enum Timesheet {
     }
 
     static func verdict(for entry: TimesheetEntry, existing: [ClockifyTimeEntry], now: Date = .now) -> TimesheetVerdict {
-        let touching = existing.filter { $0.start < entry.end && ($0.end ?? now) > entry.start }
+        verdict(for: entry, spans: existing.map { TimesheetSpan(start: $0.start, end: $0.end, label: $0.description) }, now: now)
+    }
+
+    /// The same check against Jira: a worklog has a start and a length.
+    static func verdict(for entry: TimesheetEntry, worklogs: [TimesheetSpan]) -> TimesheetVerdict {
+        verdict(for: entry, spans: worklogs, now: .distantFuture)
+    }
+
+    /// `end` nil is a timer still running, which reaches `now`.
+    static func verdict(for entry: TimesheetEntry, spans: [TimesheetSpan], now: Date) -> TimesheetVerdict {
+        let touching = spans.filter { $0.start < entry.end && ($0.end ?? now) > entry.start }
         guard let first = touching.first else { return .send }
-        // Clockify keeps seconds; a hand-made entry may be a few off.
+        // Both keep seconds; a hand-made entry may be a few off.
         let same = touching.contains { other in
             abs(other.start.timeIntervalSince(entry.start)) < 60
                 && other.end.map { abs($0.timeIntervalSince(entry.end)) < 60 } == true
         }
-        return same ? .alreadyLogged : .overlaps(first.description)
+        return same ? .alreadyLogged : .overlaps(first.label)
     }
 
     /// Both bounds of a day, for asking Clockify what it has.

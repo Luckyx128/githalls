@@ -20,6 +20,9 @@ struct GitHallsApp: App {
     /// window has to show the same one.
     @State private var clockifyViewModel = ClockifyViewModel()
 
+    /// The timer, logging to Jira or Clockify, as Settings says.
+    @State private var timeTracker: TimeTracker
+
     /// Where git and Jira meet: the branch's issue, pushes as comments, offers.
     @State private var issueLink: IssueLinkCoordinator
 
@@ -33,13 +36,15 @@ struct GitHallsApp: App {
         let repository = RepositoryViewModel()
         let jira = JiraViewModel()
         let clockify = ClockifyViewModel()
+        let tracker = TimeTracker(clockify: clockify, jira: JiraTimer())
         _viewModel = State(initialValue: repository)
         _jiraViewModel = State(initialValue: jira)
         _clockifyViewModel = State(initialValue: clockify)
-        _issueLink = State(initialValue: IssueLinkCoordinator(jira: jira, repository: repository, clockify: clockify))
+        _timeTracker = State(initialValue: tracker)
+        _issueLink = State(initialValue: IssueLinkCoordinator(jira: jira, repository: repository, tracker: tracker))
         let pullRequests = PullRequestsViewModel()
         _pullRequestsViewModel = State(initialValue: pullRequests)
-        let widgets = WidgetPublisher(repository: repository, clockify: clockify, jira: jira, pullRequests: pullRequests)
+        let widgets = WidgetPublisher(repository: repository, tracker: tracker, jira: jira, pullRequests: pullRequests)
         widgets.start()
         _widgetPublisher = State(initialValue: widgets)
     }
@@ -65,7 +70,7 @@ struct GitHallsApp: App {
                     issue: issue,
                     jiraViewModel: jiraViewModel,
                     repositoryViewModel: viewModel,
-                    clockifyViewModel: clockifyViewModel
+                    tracker: timeTracker
                 )
                 .environment(issueLink)
             }
@@ -76,9 +81,9 @@ struct GitHallsApp: App {
                     .tabItem { Label("General", systemImage: "gearshape") }
                 GitIdentitiesSettingsView()
                     .tabItem { Label("Git Identities", systemImage: "person.2") }
-                JiraSettingsView()
+                JiraSettingsView(timer: timeTracker.jira)
                     .tabItem { Label("Jira", systemImage: "checklist") }
-                ClockifySettingsView(clockify: clockifyViewModel)
+                ClockifySettingsView(clockify: clockifyViewModel, tracker: timeTracker)
                     .tabItem { Label("Clockify", systemImage: "timer") }
                 CodeSettingsView()
                     .tabItem { Label("Code", systemImage: "chevron.left.forwardslash.chevron.right") }
@@ -87,9 +92,9 @@ struct GitHallsApp: App {
             }
         }
         MenuBarExtra {
-            MenuBarPanelView(viewModel: viewModel, clockify: clockifyViewModel)
+            MenuBarPanelView(viewModel: viewModel, tracker: timeTracker)
         } label: {
-            MenuBarLabelView(viewModel: viewModel, clockify: clockifyViewModel)
+            MenuBarLabelView(viewModel: viewModel, tracker: timeTracker)
         }
         .menuBarExtraStyle(.window)
     }

@@ -17,7 +17,7 @@ nonisolated enum WidgetKind {
     static let jira = "JiraIssues"
 }
 
-/// The running Clockify timer and the time logged today.
+/// The running timer, Jira's or Clockify's, and the time logged today.
 nonisolated struct ClockifyWidgetSnapshot: Codable, Equatable {
     struct Running: Codable, Equatable {
         var description: String
@@ -25,7 +25,7 @@ nonisolated struct ClockifyWidgetSnapshot: Codable, Equatable {
         var start: Date
     }
 
-    /// False until an API key is saved in Settings › Clockify.
+    /// False until the service keeping the time is connected in Settings.
     var isConnected: Bool
     var running: Running?
     /// Midnight of the day `loggedToday` counts.
@@ -34,6 +34,9 @@ nonisolated struct ClockifyWidgetSnapshot: Codable, Equatable {
     /// that one itself, so the total moves without a reload.
     var loggedToday: TimeInterval
     var updatedAt: Date
+    /// "Jira" or "Clockify": where the time is logged. Missing in snapshots
+    /// written before Jira could keep it, which were Clockify's.
+    var service: String?
 
     /// What was logged on the day of `date`; zero once that day is over.
     func logged(on date: Date, calendar: Calendar = .current) -> TimeInterval {

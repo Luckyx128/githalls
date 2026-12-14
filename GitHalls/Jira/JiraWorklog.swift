@@ -15,6 +15,9 @@ struct JiraWorklog: Identifiable, Equatable, Hashable, Sendable {
     /// A worklog shown before Jira has accepted it.
     var isPending: Bool { id.hasPrefix(JiraComment.pendingPrefix) }
 
+    /// When the logged stretch ends, if Jira said when it started.
+    var end: Date? { started?.addingTimeInterval(TimeInterval(timeSpentSeconds)) }
+
     /// "1h 30m", the way Jira writes durations.
     var timeSpent: String { Self.format(seconds: timeSpentSeconds) }
 

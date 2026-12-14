@@ -23,7 +23,7 @@ final class WidgetPublisher {
     static let repositoryLimit = 8
 
     private let repository: RepositoryViewModel
-    private let clockify: ClockifyViewModel
+    private let tracker: TimeTracker
     private let jira: JiraViewModel
     private let pullRequests: PullRequestsViewModel
     private let git = GitService()
@@ -40,10 +40,10 @@ final class WidgetPublisher {
     /// The sprint changes every two weeks; asking once in a while is enough.
     private var jiraSprint: (issueKey: String, sprint: JiraSprint?, askedAt: Date)?
 
-    init(repository: RepositoryViewModel, clockify: ClockifyViewModel, jira: JiraViewModel,
+    init(repository: RepositoryViewModel, tracker: TimeTracker, jira: JiraViewModel,
          pullRequests: PullRequestsViewModel) {
         self.repository = repository
-        self.clockify = clockify
+        self.tracker = tracker
         self.jira = jira
         self.pullRequests = pullRequests
         Self.shared = self
@@ -55,10 +55,11 @@ final class WidgetPublisher {
         started = true
         observeStopRequests()
 
-        track { [clockify] in
-            _ = clockify.running
-            _ = clockify.user
-            _ = clockify.projects
+        track { [tracker] in
+            _ = tracker.usesClockify
+            _ = tracker.running
+            _ = tracker.clockify.user
+            _ = tracker.clockify.projects
         } onChange: { [weak self] in
             self?.clockifyChanged()
         }
@@ -144,28 +145,30 @@ final class WidgetPublisher {
 
     private func refreshLoggedToday() async {
         let now = Date.now
-        guard let time = await clockify.loggedToday(now: now) else { return }
+        guard let time = await tracker.loggedToday(now: now) else { return }
         loggedToday = (Calendar.current.startOfDay(for: now), time)
     }
 
     private func publishClockify(force: Bool = false) {
-        let connected = clockify.isConfigured
+        let clockify = tracker.clockify
+        let connected = tracker.isConfigured
         // Not loaded yet: "no timer" now would only be a guess.
-        if connected && clockify.user == nil && !force { return }
+        if tracker.usesClockify && connected && clockify.user == nil && !force { return }
 
         let now = Date.now
         let calendar = Calendar.current
-        let running = clockify.running.map {
+        let running = tracker.running.map {
             ClockifyWidgetSnapshot.Running(
                 description: $0.description,
-                projectName: clockify.projectName(id: $0.projectID),
+                projectName: tracker.usesClockify ? clockify.projectName(id: clockify.running?.projectID) : nil,
                 start: $0.start
             )
         }
         let logged = loggedToday.flatMap { calendar.isDate($0.day, inSameDayAs: now) ? $0.time : nil } ?? 0
         let snapshot = ClockifyWidgetSnapshot(
             isConnected: connected, running: running,
-            day: calendar.startOfDay(for: now), loggedToday: logged, updatedAt: now
+            day: calendar.startOfDay(for: now), loggedToday: logged, updatedAt: now,
+            service: tracker.serviceName
         )
         guard force || snapshot.content != lastClockify?.content,
               WidgetSnapshotStore.write(snapshot, to: WidgetSnapshotStore.clockifyFile)
@@ -177,6 +180,13 @@ final class WidgetPublisher {
     /// The widget's Stop: the app may have just launched for it, so it waits
     /// for Clockify to load and asks again what runs before stopping.
     func stopTimer() async {
+        guard tracker.usesClockify else {
+            await tracker.stop()
+            await refreshLoggedToday()
+            publishClockify(force: true)
+            return
+        }
+        let clockify = tracker.clockify
         if clockify.isLoading {
             for _ in 0..<50 where clockify.isLoading {
                 try? await Task.sleep(for: .milliseconds(100))

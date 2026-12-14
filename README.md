@@ -56,12 +56,16 @@ Built with native SwiftUI + the Observation framework. macOS 26+.
   by status in a Kanban-style sidebar, and create a branch from a
   selected card with one click — the branch name is auto-suggested from
   the issue key and summary, and editable before you commit to it.
+- **Time tracking** — a timer per issue (issue window, the bar under the
+  toolbar, the menu bar and the widget); Stop logs the time on the Jira
+  issue as a worklog, to the nearest minute. Clockify is still there,
+  switched on in Settings › Clockify.
 - **Pull Requests section** — the PRs tab lists every open pull request
   waiting for your review and every one of yours, across repositories and
   `gh` accounts, with branches, review state, checks and line counts;
   filter by text or by repository, and open one on GitHub or its
   repository in GitHalls.
-- **Desktop widgets** — *Clockify Timer* (small, medium) shows the running
+- **Desktop widgets** — *Timer* (small, medium) shows the running
   timer with a Stop button and the time logged today; *Repositories*
   (small, medium, large) shows branch, changed files and push/pull counts
   of the repositories opened last, and a click opens one in GitHalls;
@@ -95,10 +99,13 @@ app first, then reopens it; pass `--no-open` to skip that):
 scripts/install.sh
 ```
 
-It also puts a `githalls` command in `~/.local/bin`, which uses the Clockify
-account connected in the app:
+It also puts a `githalls` command in `~/.local/bin`, which uses the Jira and
+Clockify accounts connected in the app:
 
 ```bash
+githalls jira worklogs 2026-12-08 2026-12-12  # your logged time
+githalls jira import week.json              # shows what would be logged
+githalls jira import week.json --send       # logs it on each issue
 githalls clockify status
 githalls clockify import week.json          # shows what would be logged
 githalls clockify import week.json --send   # logs it

@@ -16,7 +16,7 @@ import Observation
 /// - a push posts the commits it sent as a comment on each of its issues;
 /// - opening a pull request offers to move them to review, and a merged one
 ///   offers to move them to done;
-/// - switching to a branch offers to start the Clockify timer for its issue.
+/// - switching to a branch offers to start the timer for its issue.
 ///
 /// Offers wait for a click. A comment is the one thing done unasked, and the
 /// switch for it lives in Settings › Jira.
@@ -25,7 +25,7 @@ import Observation
 final class IssueLinkCoordinator {
     let jira: JiraViewModel
     let repository: RepositoryViewModel
-    let clockify: ClockifyViewModel
+    let tracker: TimeTracker
 
     private let git = GitService()
     private let gitHub = GitHubService()
@@ -50,10 +50,10 @@ final class IssueLinkCoordinator {
     /// The branch seen last, to tell a switch from the first look at launch.
     private var lastBranch: String?
 
-    init(jira: JiraViewModel, repository: RepositoryViewModel, clockify: ClockifyViewModel) {
+    init(jira: JiraViewModel, repository: RepositoryViewModel, tracker: TimeTracker) {
         self.jira = jira
         self.repository = repository
-        self.clockify = clockify
+        self.tracker = tracker
 
         repository.onPush = { [weak self] work in
             Task { await self?.pushed(work) }
@@ -211,14 +211,12 @@ final class IssueLinkCoordinator {
         present(.move(issue, move.transition, move.trigger))
     }
 
-    // MARK: - Branch → Clockify
+    // MARK: - Branch → timer
 
     private func offerTimer(for issues: [JiraIssue]) async {
-        guard IssueLinkPreferences.offerTimer, clockify.isConfigured else { return }
-        await clockify.load()
-        await clockify.refreshRunning()
-        let running = clockify.running?.description ?? ""
-        guard !issues.contains(where: { running.contains("[\($0.key)]") }) else { return }
+        guard IssueLinkPreferences.offerTimer, tracker.isConfigured else { return }
+        await tracker.refresh()
+        guard !issues.contains(where: { tracker.isTiming($0.key) }) else { return }
         present(.startTimer(issues))
     }
 
@@ -243,8 +241,7 @@ final class IssueLinkCoordinator {
         switch offer {
         case .startTimer(let issues):
             guard let issue = chosen ?? issues.first else { return }
-            let entry = await clockify.draft(key: issue.key, summary: issue.summary)
-            _ = await clockify.startTimer(entry)
+            await tracker.start(key: issue.key, summary: issue.summary)
         case .move(let issue, let transition, _):
             if await jira.move(issue, to: transition),
                let index = currentIssues.firstIndex(where: { $0.key == issue.key }),

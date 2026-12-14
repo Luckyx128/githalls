@@ -8,16 +8,17 @@ import AppKit
 
 struct MenuBarPanelView: View {
     @Bindable var viewModel: RepositoryViewModel
-    @Bindable var clockify: ClockifyViewModel
+    let tracker: TimeTracker
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if clockify.running != nil {
-                MenuBarTimerSection(clockify: clockify)
+            if tracker.running != nil {
+                MenuBarTimerSection(tracker: tracker)
                 Divider()
             }
-            if !clockify.pending.isEmpty {
-                pendingClockify
+            let backlog = tracker.backlog
+            if backlog.waiting + backlog.refused > 0 {
+                pendingTime(backlog)
                 Divider()
             }
             header
@@ -37,19 +38,19 @@ struct MenuBarPanelView: View {
             await viewModel.refreshStatus()
         }
         .task {
-            await clockify.refreshRunning()
+            await tracker.refresh()
         }
     }
 
-    /// Time kept for Clockify's hourly limit; Settings lists it.
-    private var pendingClockify: some View {
-        let refused = clockify.pending.filter(\.rejected).count
-        let waiting = clockify.pending.count - refused
-        return HStack(spacing: 6) {
-            Image(systemName: refused > 0 ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
-                .foregroundStyle(refused > 0 ? .red : .orange)
-            Text([waiting > 0 ? "\(waiting) waiting for Clockify" : nil,
-                  refused > 0 ? "\(refused) refused" : nil].compactMap { $0 }.joined(separator: " · "))
+    /// Time not logged yet: kept for Clockify's hourly limit, or refused.
+    /// Settings lists it.
+    private func pendingTime(_ backlog: (waiting: Int, refused: Int)) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: backlog.refused > 0 ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath")
+                .foregroundStyle(backlog.refused > 0 ? .red : .orange)
+            Text([backlog.waiting > 0 ? "\(backlog.waiting) waiting for \(tracker.serviceName)" : nil,
+                  backlog.refused > 0 ? "\(backlog.refused) not logged in \(tracker.serviceName)" : nil]
+                .compactMap { $0 }.joined(separator: " · "))
                 .font(.callout)
             Spacer()
             SettingsLink { Text("Show") }

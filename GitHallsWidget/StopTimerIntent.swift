@@ -6,11 +6,11 @@
 import AppIntents
 import AppKit
 
-/// The widget's Stop button. The widget cannot reach the Clockify key, so the
+/// The widget's Stop button. The widget cannot reach the Jira or Clockify keys, so the
 /// app stops the timer: a notification when it runs, a link that launches it
 /// when it does not.
 struct StopTimerIntent: AppIntent {
-    static let title: LocalizedStringResource = "Stop Clockify Timer"
+    static let title: LocalizedStringResource = "Stop Timer"
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {

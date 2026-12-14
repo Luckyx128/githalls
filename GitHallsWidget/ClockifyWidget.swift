@@ -41,7 +41,7 @@ struct ClockifyWidget: Widget {
                 .containerBackground(.background, for: .widget)
                 .widgetURL(WidgetLink.showClockify)
         }
-        .configurationDisplayName("Clockify Timer")
+        .configurationDisplayName("Timer")
         .description("The running timer, with Stop, and the time logged today.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
@@ -54,7 +54,7 @@ struct ClockifyWidgetView: View {
     var body: some View {
         if let snapshot = entry.snapshot {
             if !snapshot.isConnected {
-                OpenGitHallsHint(systemImage: "timer", text: "Add your Clockify key in GitHalls › Settings")
+                OpenGitHallsHint(systemImage: "timer", text: "Connect \(service) in GitHalls › Settings")
             } else if let running = snapshot.running {
                 runningView(running, snapshot)
             } else {
@@ -64,6 +64,9 @@ struct ClockifyWidgetView: View {
             OpenGitHallsHint(systemImage: "timer", text: "Open GitHalls to show your timer")
         }
     }
+
+    /// Snapshots from before Jira could keep the time were Clockify's.
+    private var service: String { entry.snapshot?.service ?? "Clockify" }
 
     // MARK: Running
 
@@ -121,7 +124,7 @@ struct ClockifyWidgetView: View {
             Image(systemName: "record.circle")
                 .foregroundStyle(.red)
                 .widgetAccentable()
-            Text("Clockify")
+            Text(service)
                 .foregroundStyle(.secondary)
         }
         .font(.caption.weight(.medium))
@@ -166,7 +169,7 @@ struct ClockifyWidgetView: View {
             HStack(spacing: 4) {
                 Image(systemName: "timer")
                     .widgetAccentable()
-                Text("Clockify")
+                Text(service)
             }
             .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)

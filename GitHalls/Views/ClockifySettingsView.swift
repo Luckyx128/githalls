@@ -7,6 +7,7 @@ import SwiftUI
 
 struct ClockifySettingsView: View {
     @Bindable var clockify: ClockifyViewModel
+    @Bindable var tracker: TimeTracker
 
     @State private var apiKey = ""
     @State private var statusMessage: String?
@@ -15,6 +16,15 @@ struct ClockifySettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Log time in Clockify instead of Jira", isOn: $tracker.usesClockify)
+            } header: {
+                Text("Time Tracking")
+            } footer: {
+                Text("Off, the timer logs time on the Jira issue, in its Time tracking. On, it goes to Clockify as before.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Clockify Connection") {
                 SecureField("API Key", text: $apiKey, prompt: Text(ClockifyCredentialsStore.isConfigured ? "•••••••• (unchanged)" : ""))
                 Link("Get your API key in Clockify › Preferences › Advanced",

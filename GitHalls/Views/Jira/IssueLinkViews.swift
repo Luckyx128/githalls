@@ -9,7 +9,7 @@ import SwiftUI
 /// key, title and, once there is one, the pull request. A click opens the
 /// first issue; the chevron opens the others, links another one, or unlinks
 /// one linked by hand. A branch with no issue offers to link one. A running
-/// Clockify timer sits at the right end, and keeps the line up on its own.
+/// running timer sits at the right end, and keeps the line up on its own.
 struct IssueContextBar: View {
     @Bindable var link: IssueLinkCoordinator
     /// False on the board, which is Jira already: only the timer shows.
@@ -28,14 +28,14 @@ struct IssueContextBar: View {
 
     var body: some View {
         let context = issueContext
-        if context != nil || link.clockify.running != nil {
+        if context != nil || link.tracker.running != nil {
             HStack(spacing: 8) {
                 if let context {
                     issueContent(branch: context.branch, repositoryURL: context.repositoryURL)
                 } else {
                     Spacer(minLength: 0)
                 }
-                RunningTimerPill(clockify: link.clockify)
+                RunningTimerPill(tracker: link.tracker)
             }
             .font(.callout)
             .padding(.horizontal, 12)
@@ -285,8 +285,8 @@ struct IssueLinkBanner: View {
         switch offer {
         case .startTimer(let issues):
             issues.count == 1
-                ? "You switched to \(issues[0].key). Start its Clockify timer?"
-                : "This branch carries \(issues.map(\.key).formatted()). Start a Clockify timer?"
+                ? "You switched to \(issues[0].key). Start its timer? The time goes to \(link.tracker.serviceName)."
+                : "This branch carries \(issues.map(\.key).formatted()). Start a timer? The time goes to \(link.tracker.serviceName)."
         case .move(let issue, let transition, let trigger):
             "Pull request #\(trigger.number) into \(trigger.base) \(trigger.event.past). "
                 + "Move \(issue.key) from \(issue.status) to \(transition.toStatus)?"

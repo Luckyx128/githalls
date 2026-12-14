@@ -94,7 +94,7 @@ struct ContentView: View {
         .onChange(of: viewModel.branches) { _, _ in issueLink.branchesChanged() }
         .task {
             viewModel.openMostRecentRepositoryIfNeeded()
-            issueLink.clockify.startWatchingRunning()
+            issueLink.tracker.startWatching()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
@@ -107,7 +107,7 @@ struct ContentView: View {
                 // A merge done in the browser shows up here.
                 await issueLink.refreshPullRequest()
                 // So does a timer started or stopped in Clockify.
-                await issueLink.clockify.refreshRunning()
+                await issueLink.tracker.refresh()
             }
         }
         .toolbar { toolbarContent }

@@ -5,14 +5,14 @@
 
 import SwiftUI
 
-/// The running Clockify timer, small enough for the line under the toolbar:
+/// The running timer, Jira's or Clockify's, small enough for the line under the toolbar:
 /// a pulsing dot, the time, what it is for, and Stop. There so a timer left
 /// running is hard to miss, whichever issue it is for.
 struct RunningTimerPill: View {
-    @Bindable var clockify: ClockifyViewModel
+    let tracker: TimeTracker
 
     var body: some View {
-        if let running = clockify.running {
+        if let running = tracker.running {
             HStack(spacing: 6) {
                 Image(systemName: "record.circle")
                     .foregroundStyle(.red)
@@ -27,29 +27,29 @@ struct RunningTimerPill: View {
                     .truncationMode(.tail)
                     .frame(maxWidth: 220, alignment: .leading)
                 Button {
-                    Task { _ = await clockify.stopTimer() }
+                    Task { await tracker.stop() }
                 } label: {
                     Image(systemName: "stop.fill")
                 }
                 .buttonStyle(.borderless)
                 .pointerStyle(.link)
-                .disabled(clockify.isWriting)
-                .help("Stop the timer and save the entry to Clockify")
+                .disabled(tracker.isWriting)
+                .help("Stop the timer and log the time in \(tracker.serviceName)")
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(.red.opacity(0.1), in: Capsule())
-            .help("Clockify timer running: \(running.description)")
+            .help("\(tracker.serviceName) timer running: \(running.description)")
         }
     }
 }
 
 /// The running timer at the top of the menu bar panel, with Stop.
 struct MenuBarTimerSection: View {
-    @Bindable var clockify: ClockifyViewModel
+    let tracker: TimeTracker
 
     var body: some View {
-        if let running = clockify.running {
+        if let running = tracker.running {
             HStack(spacing: 8) {
                 Image(systemName: "record.circle")
                     .foregroundStyle(.red)
@@ -66,10 +66,10 @@ struct MenuBarTimerSection: View {
                 }
                 Spacer(minLength: 8)
                 Button("Stop") {
-                    Task { _ = await clockify.stopTimer() }
+                    Task { await tracker.stop() }
                 }
-                .disabled(clockify.isWriting)
-                .help("Stop the timer and save the entry to Clockify")
+                .disabled(tracker.isWriting)
+                .help("Stop the timer and log the time in \(tracker.serviceName)")
             }
             .padding(12)
             .background(.red.opacity(0.08))

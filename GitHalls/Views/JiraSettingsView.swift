@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct JiraSettingsView: View {
+    let timer: JiraTimer
+
     @State private var site = JiraPreferences.site?.absoluteString ?? ""
     @State private var email = JiraPreferences.email
     @State private var token = ""
@@ -30,7 +32,7 @@ struct JiraSettingsView: View {
                 Toggle("Post pushed commits as a comment on the issue", isOn: $postCommits)
                 Toggle("Add the issue key to commit messages", isOn: $addKeyToCommits)
                 Toggle("Offer to move the issue when its pull request opens or merges", isOn: $offerMoves)
-                Toggle("Offer to start the Clockify timer when switching to an issue's branch", isOn: $offerTimer)
+                Toggle("Offer to start the timer when switching to an issue's branch", isOn: $offerTimer)
                 PullRequestFlowEditor()
                     .disabled(!offerMoves)
             } header: {
@@ -38,6 +40,10 @@ struct JiraSettingsView: View {
             } footer: {
                 Text("A branch belongs to an issue when its name contains the key, like feature/SWEB-6851-pdf.")
                     .foregroundStyle(.secondary)
+            }
+
+            if !timer.unsent.isEmpty {
+                unsentSection
             }
 
             HStack {
@@ -62,6 +68,32 @@ struct JiraSettingsView: View {
         .padding(20)
         .frame(width: SettingsLayout.width)
         .frame(minHeight: SettingsLayout.minHeight)
+    }
+
+    /// Timer time Jira did not take, to send again or let go.
+    private var unsentSection: some View {
+        Section {
+            ForEach(timer.unsent) { item in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(item.issueKey) · \(JiraWorklog.format(seconds: item.seconds)) · "
+                             + item.start.formatted(date: .abbreviated, time: .shortened))
+                        if let error = item.lastError {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                        }
+                    }
+                    Spacer()
+                    Button("Discard", role: .destructive) { timer.discard(item) }
+                }
+            }
+            Button("Send Again") { Task { await timer.sendUnsent() } }
+                .disabled(timer.isWriting)
+        } header: {
+            Text("Time Not Logged")
+        } footer: {
+            Text("Stopped timers Jira did not take. GitHalls tries again every few minutes.")
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func testAndSave() async {
@@ -105,7 +137,7 @@ struct JiraSettingsView: View {
 }
 
 #Preview {
-    JiraSettingsView()
+    JiraSettingsView(timer: JiraTimer(defaults: UserDefaults(suiteName: "preview") ?? .standard))
 }
 
 /// The table that says what a pull request into each branch means for its

@@ -7,14 +7,14 @@ import SwiftUI
 
 struct MenuBarLabelView: View {
     let viewModel: RepositoryViewModel
-    let clockify: ClockifyViewModel
+    let tracker: TimeTracker
 
     var body: some View {
         Group {
-            if let running = clockify.running {
+            if let running = tracker.running {
                 // A timer left running is the thing to see from any app.
                 Label {
-                    Text(timerText(elapsed: max(clockify.menuBarNow, .now).timeIntervalSince(running.start)))
+                    Text(timerText(elapsed: max(tracker.menuBarNow, .now).timeIntervalSince(running.start)))
                 } icon: {
                     Image(systemName: "timer")
                 }
@@ -28,7 +28,7 @@ struct MenuBarLabelView: View {
                 }
             }
         }
-        .onAppear { clockify.startWatchingRunning() }
+        .onAppear { tracker.startWatching() }
     }
 
     private func timerText(elapsed: TimeInterval) -> String {

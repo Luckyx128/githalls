@@ -16,7 +16,7 @@ struct IssueWindowView: View {
     let issue: JiraIssue
     @Bindable var jiraViewModel: JiraViewModel
     @Bindable var repositoryViewModel: RepositoryViewModel
-    @Bindable var clockifyViewModel: ClockifyViewModel
+    let tracker: TimeTracker
     @Environment(IssueLinkCoordinator.self) private var link
 
     /// Starts as the card the board handed over, and is replaced by the full
@@ -41,11 +41,11 @@ struct IssueWindowView: View {
     private var isBusy: Bool { jiraViewModel.busyIssues.contains(detail.key) }
 
     init(issue: JiraIssue, jiraViewModel: JiraViewModel, repositoryViewModel: RepositoryViewModel,
-         clockifyViewModel: ClockifyViewModel) {
+         tracker: TimeTracker) {
         self.issue = issue
         self.jiraViewModel = jiraViewModel
         self.repositoryViewModel = repositoryViewModel
-        self.clockifyViewModel = clockifyViewModel
+        self.tracker = tracker
         _detail = State(initialValue: issue)
     }
 
@@ -67,7 +67,12 @@ struct IssueWindowView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     IssueWorklogView(issueKey: detail.key, jiraViewModel: jiraViewModel)
                     Divider()
-                    IssueClockifyView(issueKey: detail.key, summary: detail.summary, clockify: clockifyViewModel)
+                    if tracker.usesClockify {
+                        IssueClockifyView(issueKey: detail.key, summary: detail.summary, clockify: tracker.clockify)
+                    } else {
+                        IssueTimerView(issueKey: detail.key, summary: detail.summary, timer: tracker.jira,
+                                       jiraViewModel: jiraViewModel)
+                    }
                 }
                 .issueCard()
 
