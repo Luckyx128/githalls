@@ -300,7 +300,8 @@ final class RepositoryViewModel {
         do {
             try await gitService.setIdentity(at: repositoryURL, name: identity.name, email: identity.email)
             if fixRemoteURL, !identity.githubUsername.isEmpty {
-                try? await gitService.setRemoteUsername(at: repositoryURL, username: identity.githubUsername)
+                let username = await gitHubService.canonicalLogin(for: identity.githubUsername)
+                try? await gitService.setRemoteUsername(at: repositoryURL, username: username)
             }
             await refreshStatus()
             errorMessage = nil
@@ -317,7 +318,8 @@ final class RepositoryViewModel {
     func saveGitHubToken(_ token: String, forUsername username: String) async -> Bool {
         guard !token.isEmpty, !username.isEmpty else { return false }
         do {
-            try await gitService.approveCredential(username: username, token: token)
+            let login = await gitHubService.canonicalLogin(for: username)
+            try await gitService.approveCredential(username: login, token: token)
             errorMessage = nil
             return true
         } catch {

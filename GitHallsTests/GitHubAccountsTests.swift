@@ -36,6 +36,28 @@ struct GitHubAccountsTests {
         #expect(GitHubAccounts.logins(fromStatusOutput: broken) == ["ok"])
     }
 
+    @Test func keepsAccountsWhenGitHubIsUnreachable() {
+        let offline = #"{"hosts":{"github.com":[{"state":"error","error":"Get \"https://api.github.com/\": dial tcp: connection refused","login":"a"},{"state":"timeout","login":"b"}]}}"#
+        #expect(GitHubAccounts.logins(fromStatusOutput: offline) == ["a", "b"])
+    }
+
+    @Test func dropsAccountsWhoseTokenGitHubRefused() {
+        let refused = #"{"hosts":{"github.com":[{"state":"error","error":"HTTP 401: Bad credentials (https://api.github.com/)","login":"a"}]}}"#
+        #expect(GitHubAccounts.logins(fromStatusOutput: refused).isEmpty)
+    }
+
+    @Test func spellsUsernameLikeTheLogin() {
+        #expect(GitHubAccounts.canonicalLogin(for: "luckyx128", in: ["other", "Luckyx128"]) == "Luckyx128")
+        #expect(GitHubAccounts.canonicalLogin(for: "someone", in: ["Luckyx128"]) == "someone")
+    }
+
+    @Test func findsHomebrewFromABarePath() {
+        #expect(GitHubAccounts.searchPath(extending: "/usr/bin:/bin", home: "/Users/me")
+            == "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:/Users/me/.local/bin")
+        #expect(GitHubAccounts.searchPath(extending: "/opt/homebrew/bin:/usr/bin", home: "/Users/me")
+            == "/opt/homebrew/bin:/usr/bin:/usr/local/bin:/Users/me/.local/bin")
+    }
+
     @Test func emptyWhenNotLoggedIn() {
         #expect(GitHubAccounts.logins(fromStatusOutput: "You are not logged into any GitHub hosts.").isEmpty)
     }

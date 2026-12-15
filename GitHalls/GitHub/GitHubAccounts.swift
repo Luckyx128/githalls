@@ -21,12 +21,22 @@ enum GitHubAccounts {
             struct Entry: Decodable {
                 let login: String
                 let state: String?
+                let error: String?
+
+                /// `gh auth status` asks GitHub about every token, so being
+                /// offline marks good accounts "error" or "timeout" too. Only
+                /// GitHub turning the token down counts as not logged in.
+                var isUsable: Bool {
+                    guard state == "error" else { return true }
+                    guard let error else { return false }
+                    return !error.contains("401") && !error.localizedCaseInsensitiveContains("bad credentials")
+                }
             }
             let hosts: [String: [Entry]]
         }
         guard let status = try? JSONDecoder().decode(Status.self, from: Data(json.utf8)),
               let entries = status.hosts["github.com"] else { return [] }
-        return unique(entries.filter { $0.state == nil || $0.state == "success" }.map(\.login))
+        return unique(entries.filter(\.isUsable).map(\.login))
     }
 
     /// Reads lines like "✓ Logged in to github.com account Luckyx128 (keyring)".
@@ -64,6 +74,23 @@ enum GitHubAccounts {
         order.append(nil)
         order += logins.filter { $0 != remembered }.map { Optional($0) }
         return order
+    }
+
+    /// `username` spelled the way GitHub does. Logins ignore case on GitHub,
+    /// but the keychain does not: "luckyx128" never finds the credential saved
+    /// for "Luckyx128". Unknown usernames come back unchanged.
+    static func canonicalLogin(for username: String, in logins: [String]) -> String {
+        logins.first { $0.caseInsensitiveCompare(username) == .orderedSame } ?? username
+    }
+
+    /// `path` with the usual install folders of `gh` added. An app opened from
+    /// Finder or at login gets a bare PATH, without Homebrew's folder.
+    static func searchPath(extending path: String?, home: String) -> String {
+        var folders = (path ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
+        for folder in ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin"] where !folders.contains(folder) {
+            folders.append(folder)
+        }
+        return folders.joined(separator: ":")
     }
 
     private static func unique(_ values: [String]) -> [String] {

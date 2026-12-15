@@ -116,12 +116,15 @@ actor GitHubService {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["gh"] + arguments
         process.currentDirectoryURL = directory
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = GitHubAccounts.searchPath(
+            extending: environment["PATH"], home: FileManager.default.homeDirectoryForCurrentUser.path
+        )
         if let token {
             // Runs as that account for this call only; gh's active one stays.
-            var environment = ProcessInfo.processInfo.environment
             environment["GH_TOKEN"] = token
-            process.environment = environment
         }
+        process.environment = environment
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
@@ -289,6 +292,11 @@ extension GitHubService {
             pages.append(page)
         }
         return pages.isEmpty ? nil : PullRequestDashboard.merge(pages)
+    }
+
+    /// `username` in the spelling of the matching `gh` account, if any.
+    func canonicalLogin(for username: String) async -> String {
+        GitHubAccounts.canonicalLogin(for: username, in: await loginList())
     }
 
     /// `gh` is installed and logged in to at least one account.
